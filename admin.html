@@ -510,8 +510,12 @@
             <input type="number" id="cfgHomeVisitCharge">
           </div>
           <div>
-            <label>🔒 Doctor Fee (Ks, doctor):</label>
+            <label>🔒 Doctor Fee (Ks, clinic visit):</label>
             <input type="number" id="cfgDoctorFee">
+          </div>
+          <div>
+            <label>🔒 Home Visit Doctor Fee (Ks, home visit):</label>
+            <input type="number" id="cfgHomeVisitDoctorFee">
           </div>
           <div>
             <label>🔒 Lab Service Fee / Clinic Share (Ks):</label>
@@ -686,7 +690,7 @@
   let settingsState = {
     clinic_logo: '',
     clinic_profile: { nameEn: 'MD Clinic', nameMm: '', phone: '', hours: '', address: '', services: [] },
-    fee_settings: { serviceCharge: 2000, homeVisitCharge: 15000, doctorFee: 10000, labServiceFee: 0, labServiceClinic: 0, showOnPrescription: false },
+    fee_settings: { serviceCharge: 2000, homeVisitCharge: 25000, doctorFee: 10000, homeVisitDoctorFee: 15000, labServiceFee: 0, labServiceClinic: 0, showOnPrescription: false },
     fee_catalog: [],
     injection_catalog: [],
     lab_catalog: [],
@@ -817,7 +821,7 @@
       const t = document.getElementById('portalTitle');
       if (t) t.innerText = `🏢 ${settingsState.clinic_profile.nameEn || 'MD Clinic'} — Manager & Admin Portal`;
     } else if (k === 'fee_settings') {
-      settingsState.fee_settings = Object.assign({ serviceCharge: 2000, homeVisitCharge: 15000, doctorFee: 10000, labServiceFee: 0, labServiceClinic: 0, showOnPrescription: false }, v);
+      settingsState.fee_settings = Object.assign({ serviceCharge: 2000, homeVisitCharge: 25000, doctorFee: 10000, homeVisitDoctorFee: 15000, labServiceFee: 0, labServiceClinic: 0, showOnPrescription: false }, v);
     } else if (k in settingsState) {
       settingsState[k] = v;
     }
@@ -923,7 +927,8 @@
     const baseFee = isHome
       ? (Number(a.home_visit_charge) > 0 ? Number(a.home_visit_charge) : (Number(fs.homeVisitCharge) || 0))
       : (Number(a.service_charge) > 0 ? Number(a.service_charge) : (Number(fs.serviceCharge) || 0));
-    const docBase = Number(a.doctor_fee) > 0 ? Number(a.doctor_fee) : (Number(fs.doctorFee) || 0);
+    const fallbackDoc = isHome ? (Number(fs.homeVisitDoctorFee) || 15000) : (Number(fs.doctorFee) || 0);
+    const docBase = Number(a.doctor_fee) > 0 ? Number(a.doctor_fee) : fallbackDoc;
     const docCharged = isFoc ? 0 : docBase;
 
     const feeItems = Array.isArray(a.fee_items) ? a.fee_items : [];
@@ -1198,6 +1203,7 @@
     document.getElementById('cfgServiceCharge').value = fs.serviceCharge ?? 0;
     document.getElementById('cfgHomeVisitCharge').value = fs.homeVisitCharge ?? 0;
     document.getElementById('cfgDoctorFee').value = fs.doctorFee ?? 0;
+    document.getElementById('cfgHomeVisitDoctorFee').value = fs.homeVisitDoctorFee ?? 15000;
     document.getElementById('cfgLabServiceFee').value = fs.labServiceFee ?? 0;
     document.getElementById('cfgLabServiceClinic').value = fs.labServiceClinic ?? 0;
     document.getElementById('cfgShowFeeOnRx').checked = !!fs.showOnPrescription;
@@ -1316,14 +1322,16 @@
     const svc = parseFloat(document.getElementById('cfgServiceCharge').value);
     const hv = parseFloat(document.getElementById('cfgHomeVisitCharge').value);
     const doc = parseFloat(document.getElementById('cfgDoctorFee').value);
+    const hvDoc = parseFloat(document.getElementById('cfgHomeVisitDoctorFee').value);
     const labSvc = parseFloat(document.getElementById('cfgLabServiceFee').value);
     const labCl = parseFloat(document.getElementById('cfgLabServiceClinic').value || '0');
-    if ([svc, hv, doc, labSvc, labCl].some(v => isNaN(v) || v < 0)) return alert('All fees must be valid non-negative numbers.');
+    if ([svc, hv, doc, hvDoc, labSvc, labCl].some(v => isNaN(v) || v < 0)) return alert('All fees must be valid non-negative numbers.');
     if (labCl > labSvc) return alert('Lab service clinic share cannot exceed total Lab service fee.');
     const next = {
       serviceCharge: svc,
       homeVisitCharge: hv,
       doctorFee: doc,
+      homeVisitDoctorFee: hvDoc,
       labServiceFee: labSvc,
       labServiceClinic: labCl,
       showOnPrescription: document.getElementById('cfgShowFeeOnRx').checked
