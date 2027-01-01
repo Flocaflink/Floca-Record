@@ -1,4 +1,4 @@
-const CACHE_NAME = 'md-clinic-pwa-v1';
+const CACHE_NAME = 'md-clinic-pwa-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
