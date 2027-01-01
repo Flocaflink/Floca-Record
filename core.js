@@ -2859,8 +2859,8 @@ pushApptToSupabase(appt);
       }
     };
 
-    loadPatientAppointments(pId);
-    editAppointment(aId, true);
+    loadPatientAppointments(pId, aId);
+    if (window.IS_MOBILE_VIEW) toggleMobileEntrySub('visit');
 
     switchTab('entryTab');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2928,7 +2928,7 @@ pushApptToSupabase(appt);
     return formatDateOnly(target);
   }
 
-  function loadPatientAppointments(pId) {
+  function loadPatientAppointments(pId, selectedApptId = null) {
     const txA = db.transaction(["appointments"], "readonly");
     const index = txA.objectStore("appointments").index("patientId");
     
@@ -2986,9 +2986,9 @@ pushApptToSupabase(appt);
         </tr>`;
       });
 
-      const latestAppt = appts[0];
-      if (latestAppt) {
-        editAppointment(latestAppt.appointmentId, true);
+      const targetId = selectedApptId || (appts[0] && appts[0].appointmentId);
+      if (targetId) {
+        editAppointment(targetId, true);
       }
     };
   }
@@ -3050,6 +3050,11 @@ pushApptToSupabase(appt);
   let ALL_MERGE_PATIENTS = [];
 
   function openMergeModal(prefillMasterId = null, prefillDupId = null) {
+    if (!document.getElementById('mergeMasterSearch')) {
+      const m = document.getElementById('mergeModal');
+      if (m) m.style.display = 'flex';
+      return;
+    }
     if (!db) return alert("Database is not ready yet.");
 
     const txP = db.transaction(["patients"], "readonly");
