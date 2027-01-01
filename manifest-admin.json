@@ -1,8 +1,9 @@
 {
-  "name": "MD Clinic \u2014 Manager & Admin Portal",
+  "id": "./admin.html",
+  "name": "MD Clinic — Manager & Admin Portal",
   "short_name": "MD Admin",
   "start_url": "./admin.html",
-  "scope": "./",
+  "scope": "./admin.html",
   "display": "standalone",
   "background_color": "#f1f5f9",
   "theme_color": "#008055",
