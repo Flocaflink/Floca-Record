@@ -1,0 +1,2622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MD Clinic Medical Record System</title>
+  
+  <!-- IMPORT GOOGLE FONTS FOR MYANMAR & ENGLISH -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Padauk:wght@400;700&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#008055">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="../icon-192.png">
+
+<!-- SUPABASE JS CLIENT SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    body { font-family: 'Segoe UI', 'Padauk', Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f6f8; color: #333; }
+    .app-container { max-width: 1100px; margin: 0 auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    h2 { color: #008055; margin-top: 0; }
+
+    .required {
+      color: #d9534f;
+      font-weight: bold;
+      margin-left: 3px;
+    }
+
+/* Disable number input spin buttons */
+input[type=number]::-webkit-inner-spin-button, 
+input[type=number]::-webkit-outer-spin-button { 
+  -webkit-appearance: none; 
+  margin: 0; 
+}
+input[type=number] { 
+  -moz-appearance: textfield; 
+}
+    
+    /* Dynamic Save Status Badges */
+    .status-badge {
+      font-size: 11px;
+      font-weight: bold;
+      padding: 3px 8px;
+      border-radius: 12px;
+      transition: all 0.3s ease;
+      display: inline-block;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .badge-unsaved { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+    .badge-local { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .badge-synced { background-color: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+
+    /* Navigation Tabs */
+    .tab-nav { display: flex; border-bottom: 2px solid #008055; margin-bottom: 20px; }
+    .tab-btn { padding: 12px 24px; font-size: 15px; font-weight: bold; border: none; background: #e0e0e0; cursor: pointer; border-radius: 6px 6px 0 0; margin-right: 5px; }
+    .tab-btn.active { background: #008055; color: white; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* Form Layouts */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .full-width { grid-column: span 2; }
+    label { font-weight: bold; font-size: 13px; display: block; margin-top: 10px; color: #444; }
+    input, textarea, select { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    textarea { height: 50px; }
+    
+    /* Tables & Search */
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background-color: #008055; color: white; }
+    tr.clickable:hover { background-color: #e8f5e9; cursor: pointer; }
+
+    /* Warnings & Buttons */
+    .alert { padding: 10px; border-radius: 4px; margin-top: 10px; display: none; font-weight: bold; }
+    .alert-danger { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .alert-success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .btn-bar { margin-top: 20px; display: flex; gap: 10px; }
+    button.action-btn { flex: 1; padding: 12px; font-weight: bold; border: none; border-radius: 4px; cursor: pointer; color: white; }
+    .btn-save { background-color: #008055; }
+    .btn-sync { background-color: #2e7d32; }
+    .status { margin-top: 15px; font-size: 13px; color: #666; text-align: center; }
+
+
+    /* MODAL POPUP OVERLAY STYLES */
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.5); z-index: 1000; justify-content: center; align-items: center;
+    }
+    .modal-card {
+      background: white; width: 90%; max-width: 700px; max-height: 85vh; border-radius: 8px;
+      padding: 20px 25px; overflow-y: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 2px solid #008055; padding-bottom: 10px; margin-bottom: 15px;
+    }
+    .modal-header h3 { margin: 0; color: #008055; }
+    .close-modal-btn { background: none; border: none; font-size: 22px; cursor: pointer; color: #666; }
+    .lab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 10px; }
+    .lab-item {
+      display: flex; align-items: center; gap: 8px; font-size: 13px; background: #f8f9fa;
+      padding: 6px 10px; border-radius: 4px; border: 1px solid #e9ecef; cursor: pointer;
+    }
+    .lab-item input[type="checkbox"] { width: auto; margin: 0; }
+
+    /* Merge Modal Picker Styles */
+    .merge-picker-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 10px;
+      background: #f8fafc;
+    }
+    .merge-search-results {
+      max-height: 140px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      background: white;
+      margin-top: 6px;
+    }
+    .merge-patient-option {
+      padding: 6px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      line-height: 1.4;
+    }
+    .merge-patient-option:hover {
+      background: #f1f5f9;
+    }
+    .merge-patient-option.selected-master {
+      background: #dcfce7;
+      font-weight: bold;
+      border-left: 3px solid #008055;
+    }
+    .merge-patient-option.selected-dup {
+      background: #fee2e2;
+      font-weight: bold;
+      border-left: 3px solid #d9534f;
+    }
+
+    /* Modern Clinical Forms Toolbar Trays */
+    .forms-toolbar-container {
+      margin-top: 25px;
+      border-top: 2px solid #e2e8f0;
+      padding-top: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .forms-tray-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      flex-wrap: wrap;
+    }
+    .forms-tray-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      min-width: 140px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .forms-btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+    .form-tray-btn {
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      color: white;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.12);
+    }
+    .form-tray-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.18);
+      filter: brightness(1.08);
+    }
+    .form-tray-btn:active {
+      transform: translateY(0);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+    }
+
+    /* Simple Fee Calculator */
+    .fee-box { margin-top: 14px; padding: 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .fee-chip-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .fee-chip-btn {
+      padding: 8px 12px; font-size: 12.5px; font-weight: bold; border-radius: 6px;
+      border: 1px solid #cbd5e1; background: #fff; color: #333; cursor: pointer; transition: all 0.15s ease;
+    }
+    .fee-chip-btn:hover { background: #e8f5e9; border-color: #008055; }
+    .fee-chip-btn.selected { background: #008055; color: #fff; border-color: #008055; }
+    .fee-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px dashed #e2e8f0; font-size: 12.5px; gap: 8px; }
+    .fee-qty-btn { width: 24px; height: 24px; padding: 0; border: 1px solid #cbd5e1; background: #fff; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .foc-toggle-label {
+      display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 10px;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; cursor: pointer;
+      font-size: 12px; font-weight: bold; color: #334155; user-select: none;
+    }
+    .foc-toggle-label input[type="checkbox"] { width: auto; margin: 0; cursor: pointer; }
+    .foc-toggle-label.foc-active { background: #fff3cd; border-color: #f59e0b; color: #92400e; }
+    .fee-cfg-row { display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #f1f5f9; font-size:12px; cursor:pointer; }
+    .fee-cfg-row:hover { background:#e8f5e9; }
+    .fee-cfg-row.locked-row { background:#f8fafc; cursor:pointer; }
+    .fee-cfg-row.locked-row:hover { background:#e0f2fe; }
+    .rx-fee-box { margin-top: 16px; border: 1px solid #008055; border-radius: 6px; padding: 8px 12px; background: #f8fafc; font-size: 13px; max-width: 300px; margin-left: auto; }
+    .rx-fee-line { display: flex; justify-content: space-between; padding: 2px 0; }
+    .rx-fee-total { display: flex; justify-content: space-between; border-top: 1px dashed #666; margin-top: 4px; padding-top: 4px; font-weight: bold; color: #008055; }
+    .home-visit-btn {
+      display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 3px 9px;
+      border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; color: #475569;
+      font-size: 11px; font-weight: bold; cursor: pointer; user-select: none;
+    }
+    .home-visit-btn input[type="checkbox"] { width: auto; margin: 0; cursor: pointer; }
+    .home-visit-btn.active { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
+    /* Collapsible Settings Accordion */
+    details.settings-acc {
+      grid-column: span 2;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      overflow: hidden;
+    }
+    details.settings-acc > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 12px 15px;
+      font-weight: bold;
+      font-size: 14px;
+      background: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+    }
+    details.settings-acc > summary::-webkit-details-marker { display: none; }
+    details.settings-acc > summary::after {
+      content: '▸';
+      font-size: 13px;
+      color: #64748b;
+      transition: transform 0.15s ease;
+    }
+    details.settings-acc[open] > summary::after { transform: rotate(90deg); }
+    details.settings-acc[open] > summary { border-bottom: 1px solid #e2e8f0; }
+    details.settings-acc > .acc-body { padding: 14px 15px; }
+
+    /* PRINTABLE TEMPLATE STYLES */
+    #printPatientCard, #printPrescription, #printLabForm, #printImagingForm, #printReferralForm, #printMcForm, #printFitForm, #printDeathForm, #printPocForm, #printVaccineForm, #printBpChart, #printSugarChart, #printReceipt { display: none; }
+
+    @media print {
+      body { background-color: white; padding: 0; color: #000; font-family: 'Segoe UI', 'Padauk', Arial, sans-serif; }
+      .app-container, .tab-nav, .btn-bar, button { display: none !important; }
+      
+      body.printing-card #printPatientCard { display: block !important; }
+      body.printing-rx #printPrescription { display: block !important; }
+      body.printing-lab #printLabForm { display: block !important; }
+      body.printing-imaging #printImagingForm { display: block !important; }
+      body.printing-referral #printReferralForm { display: block !important; }
+      body.printing-mc #printMcForm { display: block !important; }
+      body.printing-fit #printFitForm { display: block !important; }
+      body.printing-death #printDeathForm { display: block !important; }
+      body.printing-poc #printPocForm { display: block !important; }
+      body.printing-vaccine #printVaccineForm { display: block !important; }
+      body.printing-bp #printBpChart { display: block !important; }
+      body.printing-sugar #printSugarChart { display: block !important; }
+      body.printing-receipt #printReceipt { display: block !important; }
+
+      .vaccine-print-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+      .vaccine-print-table th, .vaccine-print-table td { border: 1px solid #777; padding: 20px 12px; text-align: left; }
+      .vaccine-print-table th { background-color: #f0f0f0; color: #000000; padding: 8px 12px; }
+
+      .chart-print-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
+      .chart-print-table th, .chart-print-table td { border: 1px solid #555; padding: 7px 5px; text-align: center; }
+      .chart-print-table th { background-color: #f0f0f0; color: #000000; font-weight: bold; }
+      .chart-instructions { font-size: 11px; line-height: 1.5; margin: 10px 0; border: 1px dashed #777; padding: 8px 12px; background: #fafafa; }
+
+      .mc-certificate-body { font-size: 15px; line-height: 2.2; color: #111; margin-top: 30px; text-align: justify; }
+      .mc-cert-title { text-align: center; font-size: 18px; font-weight: bold; text-decoration: underline; margin: 25px 0; letter-spacing: 1px; }
+
+      body.printing-referral #printReferralForm {
+        padding: 12px 18px !important;
+      }
+      body.printing-referral .rx-header {
+        padding-bottom: 8px !important;
+        margin-bottom: 10px !important;
+      }
+      body.printing-referral .mc-cert-title {
+        font-size: 16px !important;
+        margin: 10px 0 12px 0 !important;
+      }
+      .ref-letter-body {
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: #111;
+        margin-top: 8px;
+      }
+      .ref-data-block {
+        margin-top: 7px;
+        padding-left: 10px;
+        border-left: 3px solid #008055;
+      }
+      .ref-data-block b { color: #008055; }
+      body.printing-referral .rx-footer {
+        margin-top: 26px !important;
+      }
+
+      .print-page { width: 100%; max-width: 800px; margin: 0 auto; padding: 20px; box-sizing: border-box; }
+
+      body.printing-card #printPatientCard { width: 100%; max-width: 750px; margin: 0 auto; padding: 30px 25px; box-sizing: border-box; }
+      .card-header-single { text-align: center; border-bottom: 2px solid #000; padding-bottom: 20px; margin-bottom: 30px; }
+      .clinic-logo-img { max-width: 200px; max-height: 70px; margin-bottom: 6px; }
+      .clinic-name-myanmar { font-family: 'Padauk', sans-serif !important; font-size: 24px !important; font-weight: bold; margin-bottom: 8px; line-height: 1.5; }
+      .clinic-address-text, .clinic-hours-text { font-family: 'Padauk', sans-serif !important; font-size: 17px !important; line-height: 1.8 !important; color: #111; font-weight: 500; }
+
+      /* DEATH CERTIFICATE STYLES (PURE NEUTRAL, NO CLINIC INFO) */
+      .death-cert-container { border: 2px solid #000; padding: 25px 30px; font-family: 'Segoe UI', 'Padauk', Arial, sans-serif; font-size: 14px; line-height: 1.6; }
+      .death-main-title { text-align: center; font-size: 19px; font-weight: bold; letter-spacing: 1.5px; margin-bottom: 4px; text-transform: uppercase; text-decoration: underline; }
+      .death-sub-title { text-align: center; font-size: 12px; color: #444; margin-bottom: 20px; }
+      .death-fill-line { display: inline-block; border-bottom: 1px solid #000; min-height: 18px; padding: 0 4px; }
+      .death-cause-table { width: 100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 15px; }
+      .death-cause-table td { border: 1px solid #000; padding: 8px 10px; vertical-align: top; }
+
+      /* COMPACT PRINT SCALING FOR REFERRAL LETTER */
+      body.printing-referral.compact-referral-print #printReferralForm {
+        padding: 10px !important;
+        font-size: 11px !important;
+      }
+      body.printing-referral.compact-referral-print .mc-cert-title {
+        font-size: 15px !important;
+        margin: 10px 0 !important;
+      }
+      body.printing-referral.compact-referral-print .ref-letter-body {
+        font-size: 11px !important;
+        line-height: 1.35 !important;
+        margin-top: 10px !important;
+      }
+      body.printing-referral.compact-referral-print .ref-data-block {
+        margin-top: 6px !important;
+        padding-left: 8px !important;
+        border-left-width: 2px !important;
+      }
+      body.printing-referral.compact-referral-print .rx-footer {
+        margin-top: 25px !important;
+      }
+      
+      .card-services-single { margin: 20px 0 20px 0; font-size: 14px; line-height: 1.8; }
+      .services-title { font-family: 'Padauk', sans-serif !important; font-weight: bold; font-size: 18px !important; margin-bottom: 15px; text-decoration: underline; text-align: center; }
+      .services-list-single { list-style-type: square; padding-left: 30px; margin: 0 auto; width: 95%; }
+      .services-list-single li { font-family: 'Padauk', sans-serif !important; font-size: 16px !important; line-height: 1.8; }
+
+      .patient-reg-box-single { border: 2px solid #000; padding: 20px 25px; border-radius: 6px; margin-top: 10px; page-break-inside: avoid; }
+      .reg-title { font-family: 'Padauk', sans-serif !important; text-align: center; font-weight: bold; font-size: 20px !important; margin-bottom: 15px; border-bottom: 1px dashed #000; padding-bottom: 8px; }
+      .reg-single-col { display: flex; flex-direction: column; gap: 12px; font-size: 16px; line-height: 1.8; }
+      .reg-footer-note { font-family: 'Padauk', sans-serif !important; text-align: center; margin-top: 20px; font-size: 14px; font-weight: bold; font-style: italic; }
+      
+      .print-page-break { page-break-before: always; break-before: page; }
+      
+      .history-summary-box { margin-top: 25px; display: flex; flex-direction: column; gap: 20px; }
+      .history-item { border: 1px solid #000; border-radius: 6px; padding: 15px 20px; background-color: #fff; }
+      .history-item.allergy-item { border: 2px solid #c00; }
+      .history-label { font-family: 'Padauk', 'Segoe UI', sans-serif !important; font-weight: bold; font-size: 17px !important; border-bottom: 1px dashed #888; padding-bottom: 6px; margin-bottom: 8px; }
+      .history-value { font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+
+      .rx-header { border-bottom: 2px solid #008055; padding-bottom: 10px; margin-bottom: 15px; display: flex; justify-content: space-between; }
+      .rx-header div div:nth-child(2) { font-family: 'Padauk', 'Segoe UI', sans-serif !important; font-size: 15px !important; line-height: 1.6 !important; }
+      .rx-patient-box { border: 1px solid #ccc; padding: 10px; font-size: 14px; margin-bottom: 15px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; background: #fafafa; font-family: 'Padauk', 'Segoe UI', sans-serif !important; }
+      .rx-section-title { font-size: 14px; font-weight: bold; color: #008055; border-bottom: 1px solid #ddd; margin-top: 15px; padding-bottom: 3px; }
+      
+      .rx-table, .lab-print-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+      .rx-table th, .rx-table td, .lab-print-table th, .lab-print-table td { border: 1px solid #bbb; padding: 6px 10px; text-align: left; }
+      .rx-table th, .lab-print-table th { background-color: #f0f0f0; color: #000000; }
+
+      .rx-footer { margin-top: 50px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 12px; }
+      .sig-line { border-top: 1px dashed #444; width: 180px; text-align: center; padding-top: 5px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <h2 id="mainAppHeader">🩺 MD Clinic Medical Record System</h2>
+
+  <!-- Top Tab Navigation, Realtime Cloud Badge & Global Settings Trigger -->
+  <div class="tab-nav" style="display: flex; justify-content: space-between; align-items: flex-end;">
+    <div style="display: flex;">
+      <button class="tab-btn active" onclick="switchTab('todayTab')">📅 Today's Appointments</button>
+      <button class="tab-btn" onclick="switchTab('searchTab')">🔍 Search & Patient History</button>
+      <button class="tab-btn" onclick="switchTab('entryTab')">📝 Add / Edit Patient & Appointment</button>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 4px;">
+      <span id="supabaseStatusBadge" style="font-size: 11px; font-weight: bold; padding: 4px 8px; border-radius: 12px; background: #e2e8f0; color: #475569;">
+        ⚡ Deltabase: Connecting...
+      </span>
+      <button type="button" 
+              class="action-btn" 
+              style="background-color: #008055; padding: 6px 12px; font-size: 13px; width: auto; display: flex; align-items: center; gap: 4px;" 
+              onclick="pullSupabaseDeltas(true)">
+        ⚡ Pull Deltas
+      </button>
+      <button type="button" 
+              title="Clinic Settings & Catalogs" 
+              style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 16px; transition: all 0.2s ease; display: inline-flex; align-items: center; justify-content: center;"
+              onmouseover="this.style.background='#e2e8f0'"
+              onmouseout="this.style.background='#f1f5f9'"
+              onclick="openSettingsModal()">
+        ⚙️
+      </button>
+    </div>
+  </div>
+
+<!-- TAB 0: TODAY'S APPOINTMENTS QUEUE -->
+  <div id="todayTab" class="tab-content active">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <h3 id="queueTabHeading" style="margin: 0; color: #008055;">📅 Appointments</h3>
+        <span id="todayDocFeeTotalBadge" style="font-size: 12px; background: #e8f5e9; color: #008055; border: 1px solid #c3e6cb; padding: 4px 10px; border-radius: 12px; font-weight: bold;">
+          👨‍⚕️ Doctor Fees: 0 Ks
+        </span>
+        <input type="date" id="queueDateFilter" style="width: auto; padding: 5px 8px; font-size: 13px; font-weight: bold; border: 1px solid #008055; border-radius: 4px; color: #008055; cursor: pointer;" onchange="renderTodayQueueUI()">
+        <button type="button" class="action-btn" style="background-color: #64748b; width: auto; padding: 6px 10px; font-size: 12px;" onclick="setQueueToToday()">
+          Today
+        </button>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="action-btn" style="background-color: #0284c7; width: auto; padding: 6px 14px; font-size: 13px;" onclick="renderTodayQueueUI()">
+          🔄 Refresh
+        </button>
+        <button type="button" class="action-btn" style="background-color: #008055; width: auto; padding: 6px 14px; font-size: 13px;" onclick="generateNextPatientId(); switchTab('entryTab');">
+          ➕ Register New Patient
+        </button>
+      </div>
+    </div>
+
+    <div style="overflow-x: auto;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 5%; text-align: center;">Queue #</th>
+            <th>Patient Name</th>
+            <th>Age / Sex</th>
+            <th>Chief Complaint</th>
+            <th>Vitals</th>
+            <th>Diagnosis</th>
+            <th>Investigations</th>
+            <th>Doctor Note</th>
+          </tr>
+        </thead>
+        <tbody id="todayQueueResults">
+          <tr><td colspan="8" style="text-align: center; color: #888; padding: 20px;">Loading today's appointment queue...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 1: SEARCH & PATIENT HISTORY -->
+  <div id="searchTab" class="tab-content">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <h3 style="margin: 0;">🔍 Search Patient Database</h3>
+      <button type="button" class="action-btn" style="background-color: #d97706; padding: 8px 16px; font-size: 13px; width: auto; flex: none;" onclick="openMergeModal()">
+        🔀 Consolidate / Merge Duplicates
+      </button>
+    </div>
+
+    <input type="text" id="searchInput" placeholder="Search by Patient Name, Phone, Address, PMH, Allergies, or Doctor Notes..." oninput="searchPatients()">
+    
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Sex</th>
+          <th>Age</th>
+          <th>Phone</th>
+          <th>Address</th>
+          <th>Past Medical History</th>
+          <th>Drug Allergies</th>
+          <th>Current Medications</th>
+          <th>Notes (Doctor Only)</th>
+        </tr>
+      </thead>
+      <tbody id="searchResults">
+        <tr><td colspan="9">Start typing to search records...</td></tr>
+      </tbody>
+    </table>
+
+    <!-- APPOINTMENT SEARCH SECTION -->
+    <div style="margin-top: 35px; border-top: 2px solid #008055; padding-top: 20px;">
+      <h3>🔍 Search Appointments & Visit History Database</h3>
+      <input type="text" id="apptSearchInput" placeholder="Search by Chief Complaint, Diagnosis, Treatment, Vitals, or Date (e.g., HTN, Fever, Amoxicillin)..." oninput="searchAppointments()">
+      
+      <div style="overflow-x: auto; margin-top: 10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Patient Name</th>
+              <th>Chief Complaint</th>
+              <th>Diagnosis</th>
+              <th>Treatment / Prescriptions</th>
+              <th>Doctor Notes</th>
+            </tr>
+          </thead>
+          <tbody id="apptSearchResults">
+            <tr><td colspan="6">Start typing to search appointments...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: DATA ENTRY / EDITING -->
+  <div id="entryTab" class="tab-content">
+    <div class="grid">
+      <!-- Section A: Patient Profile Details -->
+      <div style="border-right: 1px solid #ddd; padding-right: 15px;">
+        <h3 style="color:#008055;">1. Patient Details (Patients Tab)</h3>
+        
+        <label>
+          Patient ID <span class="required">*</span>
+          <span id="pIdStatus" class="status-badge badge-synced" style="margin-left: 8px;">🟢 Saved</span>
+        </label>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" id="pId" readonly style="background-color: #e9ecef; cursor: not-allowed; font-weight: bold; color: #495057;" placeholder="Click '➕ New ID' or select a patient">
+          <button type="button" class="action-btn" style="background-color: #008055; width: auto; padding: 8px 12px; white-space: nowrap;" onclick="generateNextPatientId()">➕ New ID</button>
+        </div>
+
+        <label>Name <span class="required">*</span>:</label>
+        <input type="text" id="pName" placeholder="Kaung Khant" oninput="markPatientUnsaved(); triggerDuplicateCheck();">
+
+        <!-- DUPLICATE PATIENT WARNING CONTAINER -->
+        <div id="duplicateWarningBox" style="display: none; margin-top: 8px; padding: 10px; background-color: #fff3cd; border: 1px solid #ffeeba; border-radius: 4px; color: #856404; font-size: 12px;">
+          <div style="font-weight: bold; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+            <span>⚠️ Potential Duplicate Patient Found!</span>
+            <button type="button" onclick="dismissDuplicateWarning()" style="background: none; border: none; font-size: 14px; cursor: pointer; color: #856404;">&times;</button>
+          </div>
+          <div id="duplicateCandidatesList"></div>
+        </div>
+
+        <div class="grid" style="gap: 10px;">
+          <div>
+            <label>Sex:</label>
+            <select id="pSex" onchange="markPatientUnsaved(); triggerDuplicateCheck();">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+          <div>
+            <label>Age <span class="required">*</span>:</label>
+            <input type="number" id="pAge" placeholder="26" onwheel="this.blur()" oninput="markPatientUnsaved(); triggerDuplicateCheck();">
+          </div>
+        </div>
+
+        <label>Phone Number:</label>
+        <input type="text" id="pPhone" placeholder="e.g. 09790502255" oninput="markPatientUnsaved()">
+
+        <label>Address / Township:</label>
+        <input type="text" id="pAddress" placeholder="e.g. South Okkalapa, Yangon" oninput="markPatientUnsaved()">
+
+        <label>Past Medical History (PMH):</label>
+        <textarea id="pPmh" placeholder="e.g. HTN, DM" oninput="markPatientUnsaved(); triggerDuplicateCheck();">NR</textarea>
+
+        <label>Drug Allergy (DH):</label>
+        <textarea id="pAllergy" placeholder="e.g. NKDA or Penicillin" oninput="runSafetyChecks()">NKDA</textarea>
+
+        <label>Current Medications:</label>
+        <textarea id="pCurrentMeds" placeholder="e.g. Warfarin 5mg od" oninput="runSafetyChecks()">NR</textarea>
+
+        <label>Note (For Doctor Only):</label>
+        <textarea id="pDocNote">NR</textarea>
+
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 15px;">
+          <button class="action-btn btn-save" onclick="savePatientRecord()">💾 Save Profile</button>
+          <button class="action-btn" style="background-color: #0d5c75;" onclick="printPatientCard()">📄 Print Cover Card</button>
+          <span id="pSaveStatus" class="status-badge badge-synced">🟢 Saved</span>
+        </div>
+
+        <!-- GEMINI ON-DEMAND SAFETY AUDIT CONTAINER (LEFT COLUMN) -->
+        <div id="geminiAssistantCard" style="margin-top: 20px; border: 1px solid #1a73e8; border-radius: 6px; padding: 12px; background-color: #f8fafe;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-weight: bold; color: #1a73e8; font-size: 13px; display: flex; align-items: center; gap: 4px;">
+              🛡️ Gemini Safety Auditor
+            </span>
+            <button type="button" style="background: none; border: 1px solid #1a73e8; color: #1a73e8; padding: 2px 6px; border-radius: 4px; cursor: pointer; font-size: 11px;" onclick="promptForGeminiKey()">
+              🔑 API Key
+            </button>
+          </div>
+
+          <button type="button" class="action-btn" style="background-color: #1a73e8; width: 100%; padding: 8px; font-size: 13px;" onclick="runOnDemandSafetyAudit()">
+            ⚡ Run Safety Audit (Cross-Check Visit)
+          </button>
+
+          <div id="geminiAuditOutput" style="display: none; margin-top: 10px; padding: 10px; border-radius: 4px; background-color: #ffffff; border: 1px solid #cbd5e1; font-size: 12px; line-height: 1.5; max-height: 220px; overflow-y: auto; white-space: pre-wrap;"></div>
+        </div>
+      </div>
+
+      <!-- Section B: Appointment Fields -->
+      <div>
+        <h3 style="color:#008055; display: flex; align-items: center; justify-content: space-between;">
+          <span>2. Appointment Details (Appointments Tab)</span>
+          <span id="todayApptBadge" style="font-size: 13px; background-color: #008055; color: white; padding: 4px 10px; border-radius: 12px; font-weight: bold;">
+            📅 Today's Visits: 0
+          </span>
+        </h3>
+        
+        <label style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px;">
+          <span>Appointment ID <span class="required">*</span></span>
+          <span id="aIdStatus" class="status-badge badge-synced" style="margin-left: 6px;">🟢 Saved</span>
+          <label id="homeVisitToggleLabel" class="home-visit-btn" title="Toggle Home Visit (replaces Service Charge with Home Visit Charge)">
+            <input type="checkbox" id="aHomeVisit" onchange="toggleHomeVisit()">
+            🏠 Home Visit
+          </label>
+        </label>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" id="aId" readonly style="background-color: #e9ecef; cursor: not-allowed; font-weight: bold; color: #495057;" placeholder="Click '➕ New ID'">
+          <button type="button" class="action-btn" style="background-color: #008055; width: auto; padding: 8px 12px; white-space: nowrap;" onclick="generateNextAppointmentId()">➕ New ID</button>
+        </div>
+
+        <!-- READ-ONLY APPOINTMENT DATE -->
+        <label>Appointment Date:</label>
+        <input type="text" id="aDate" readonly style="background-color: #e9ecef; cursor: not-allowed; font-weight: bold; color: #495057;">
+
+        <label>Chief Complaint <span class="required">*</span>:</label>
+        <textarea id="aCc"></textarea>
+
+        <label>History:</label>
+        <textarea id="aHistory"></textarea>
+
+        <label>BP / Vitals:</label>
+        <input type="text" id="aBp">
+
+        <label>PR (Pulse Rate):</label>
+        <input type="text" id="aPr">
+
+        <label>SPO2 (%):</label>
+        <input type="text" id="aSpo2">
+
+        <label>Examinations:</label>
+        <textarea id="aExam"></textarea>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-top:10px;">
+          <label style="margin:0;">Investigations:</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="action-btn" style="background:#0284c7; width:auto; flex:none; padding:4px 10px; font-size:11.5px; border-radius:4px;" onclick="openLabBillingModal()">➕ Add to Bill</button>
+          </div>
+        </div>
+        <textarea id="aInv">NR</textarea>
+        <div id="selectedLabSummary" style="margin-top:4px; font-size:11.5px; color:#475569;"></div>
+
+        <label>Diagnosis:</label>
+        <input type="text" id="aDiag">
+
+        <!-- PROCEDURES & CLINICAL SERVICES (DISGUISED FEE SELECTOR) -->
+        <div id="feeCalculatorCard" class="fee-box">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+            <span style="font-size: 13px; font-weight: bold; color: #008055;">🩺 Procedures</span>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <label id="doctorFocLabel" class="foc-toggle-label">
+                <input type="checkbox" id="aDoctorFoc" onchange="toggleDoctorFoc()">
+                Doctor FOC
+              </label>
+              <button type="button" style="background: none; border: 1px solid #008055; color: #008055; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;" onclick="toggleCustomFeeRow()">
+                + Other
+              </button>
+            </div>
+          </div>
+
+          <input type="text" id="procedureSearchInput" placeholder="🔍 Search procedures..." style="margin-top: 8px; margin-bottom: 2px; padding: 6px 8px; font-size: 12px;" oninput="renderFeeCalculatorUI()">
+          <div id="feeCatalogChips" class="fee-chip-grid"></div>
+
+          <!-- Optional Custom Procedure/Fee Row (hidden until clicked) -->
+          <div id="customFeeRow" style="display: none; gap: 6px; margin-top: 10px; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="customFeeName" placeholder="Procedure / item name" style="flex: 2; min-width: 130px; margin: 0; padding: 6px; font-size: 12px;">
+            <input type="number" id="customFeePrice" placeholder="Price (Ks)" style="flex: 1; min-width: 80px; margin: 0; padding: 6px; font-size: 12px;">
+            <input type="number" id="customFeeClinic" placeholder="Clinic (Ks)" style="flex: 1; min-width: 80px; margin: 0; padding: 6px; font-size: 12px;">
+            <button type="button" class="action-btn" style="background: #008055; padding: 6px 10px; font-size: 12px; width: auto; flex: none;" onclick="addCustomFeeItem()">Add</button>
+          </div>
+
+          <!-- Selected Procedures List (Service Charge stays hidden) -->
+          <div id="selectedFeeList" style="margin-top: 10px;"></div>
+        </div>
+
+        <!-- QUICK-PICK PRESCRIBING CHIPS CONTAINER -->
+        <div id="quickPickContainer" style="margin-top: 12px; margin-bottom: 5px; padding: 10px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px;">
+          <div style="font-size: 12px; font-weight: bold; color: #008055; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
+            <span>💊 Quick-Pick Frequent Medications</span>
+            <span id="quickPickCount" style="font-weight: normal; color: #666; font-size: 11px;"></span>
+          </div>
+          
+          <!-- Category Filter Bar -->
+          <div id="quickPickCategories" style="display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px dashed #ccc;"></div>
+
+          <!-- Scrollable Drug Chips Box -->
+          <div id="quickPickChips" style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 100px; overflow-y: auto;"></div>
+        </div>
+
+        <label>Treatments / Prescriptions:</label>
+        <textarea id="aTreatments" placeholder="Prescribed drugs separated by comma..." oninput="runSafetyChecks()"></textarea>
+
+        <!-- ALLERGY SAFETY CONTAINER -->
+        <div id="allergyWarningBox" class="alert alert-danger"></div>
+        <div id="allergyClearBox" class="alert alert-success">✅ Allergy Check Clear</div>
+
+        <!-- DRUG INTERACTION SAFETY CONTAINER -->
+        <div id="interactionWarningBox" class="alert alert-danger" style="background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba;"></div>
+        <div id="interactionClearBox" class="alert alert-success">✅ Drug Interaction Check Clear</div>
+
+        <label>Follow Up:</label>
+        <textarea id="aFollowUp">PRN</textarea>
+
+        <label>Note (For Doctor Only):</label>
+        <textarea id="aDocNote">NR</textarea>
+
+        <div style="margin-top: 12px; display: flex; justify-content: flex-start; align-items: center; gap: 10px;">
+          <button type="button" class="action-btn" style="background-color: #0d5c75; width: auto; flex: none; padding: 6px 14px; font-size: 12px;" onclick="openReceiptExtraModal()">
+            🧾 Print Receipt (<span id="receiptBtnTotal">0</span> Ks)
+          </button>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 15px;">
+          <button class="action-btn btn-save" onclick="saveAppointmentRecord()">💾 Save Visit</button>
+          <button class="action-btn" style="background-color: #d9534f;" onclick="printPrescription()">🖨️ Print Prescription</button>
+          <span id="aSaveStatus" class="status-badge badge-synced">🟢 Saved</span>
+        </div>
+      </div>
+    </div> <!-- END OF GRID -->
+
+    <!-- EXTRA CLINICAL FORMS BUTTON BAR (ELEVATED CATEGORIZED TRAYS) -->
+    <div class="forms-toolbar-container">
+      <div style="font-size: 13px; font-weight: bold; color: #008055;">
+        📄 Extra Clinical Diagnostic & Official Documents:
+      </div>
+      
+      <!-- Tray 1: Diagnostics & Orders -->
+      <div class="forms-tray-card" style="border-left: 4px solid #0284c7; background: #f0f9ff;">
+        <span class="forms-tray-label" style="color: #0369a1;">🧪 Diagnostics</span>
+        <div class="forms-btn-group">
+          <button type="button" class="form-tray-btn" style="background-color: #0284c7;" onclick="openLabModal()">🧪 Lab Order</button>
+          <button type="button" class="form-tray-btn" style="background-color: #0d9488;" onclick="openImagingModal()">🖼️ Imaging Order</button>
+          <button type="button" class="form-tray-btn" style="background-color: #059669;" onclick="openPocModal()">🩸 Rapid Results</button>
+        </div>
+      </div>
+
+      <!-- Tray 2: Official Documentation -->
+      <div class="forms-tray-card" style="border-left: 4px solid #7c3aed; background: #faf5ff;">
+        <span class="forms-tray-label" style="color: #6d28d9;">⚖️ Official Forms</span>
+        <div class="forms-btn-group">
+          <button type="button" class="form-tray-btn" style="background-color: #e11d48;" onclick="openReferralModal()">✉️ Referral Letter</button>
+          <button type="button" class="form-tray-btn" style="background-color: #7c3aed;" onclick="openMcModal()">📝 Medical Certificate</button>
+          <button type="button" class="form-tray-btn" style="background-color: #2563eb;" onclick="openFitModal()">🏅 Fit for Duty / Class</button>
+          <button type="button" class="form-tray-btn" style="background-color: #334155;" onclick="openDeathModal()">🕊️ Death Certificate</button>
+        </div>
+      </div>
+
+      <!-- Tray 3: Patient Care & Monitoring Plans -->
+      <div class="forms-tray-card" style="border-left: 4px solid #008055; background: #f0fdf4;">
+        <span class="forms-tray-label" style="color: #047857;">📋 Care Plans</span>
+        <div class="forms-btn-group">
+          <button type="button" class="form-tray-btn" style="background-color: #008055;" onclick="openVaccineModal()">💉 Vaccine Plan</button>
+          <button type="button" class="form-tray-btn" style="background-color: #c0392b;" onclick="openBpChartModal()">🫀 BP Chart</button>
+          <button type="button" class="form-tray-btn" style="background-color: #d97706;" onclick="openSugarChartModal()">🩸 Sugar Chart</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- FULL-WIDTH PAST APPOINTMENTS TABLE -->
+    <div style="margin-top: 30px; border-top: 2px solid #008055; padding-top: 15px;">
+      <h3 style="color:#008055; margin-bottom: 10px;">📋 Patient Past Appointments History (Click row to edit)</h3>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Appt ID</th>
+              <th>Date</th>
+              <th>Chief Complaint</th>
+              <th>History</th>
+              <th>BP / Vitals</th>
+              <th>Investigations</th>
+              <th>Diagnosis</th>
+              <th>Treatment</th>
+              <th>Doctor Note</th>
+            </tr>
+          </thead>
+          <tbody id="appointmentTimeline">
+            <tr><td colspan="10">No patient selected. Search or enter Patient ID above.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+<!-- Put this anywhere inside <body> to force pre-rendering of Padauk -->
+<span style="font-family: 'Padauk'; font-weight: bold; position: absolute; left: -9999px; visibility: hidden;">
+  မြန်မာစာ စမ်းသပ်စာသား
+</span>
+	
+  </div>
+
+<!-- MODAL: SYSTEM SETTINGS & COMPLETE CLINIC CATALOGS -->
+<div id="settingsModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 950px; max-height: 90vh;">
+    <div class="modal-header">
+      <h3 style="color:#008055; margin:0;">⚙️ Clinic Settings & Presets</h3>
+      <button class="close-modal-btn" onclick="closeSettingsModal()">&times;</button>
+    </div>
+    <p style="font-size:12px; color:#666; margin-top:0; margin-bottom:15px;">
+      Manage clinic branding, investigation checklists, and medication rules locally. Edits take effect immediately.
+    </p>
+
+    <div class="grid" style="gap: 10px;">
+      <!-- 0. CLINIC BRANDING & PRACTICE PROFILE -->
+      <details class="settings-acc" style="border: 2px solid #008055;">
+        <summary style="color:#008055;">🏥 Clinic Branding, Logo & Practice Profile</summary>
+        <div class="acc-body">
+          <div style="margin-bottom: 12px;">
+            <label style="margin-top:0;">Clinic Logo (Prints on Cover Cards & Forms):</label>
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
+              <img id="cfgLogoPreview" style="max-height: 48px; max-width: 100px; border: 1px solid #ccc; border-radius: 4px; padding: 2px; display: none;">
+              <input type="file" id="cfgLogoInput" accept="image/*" style="font-size: 12px;" onchange="handleLogoUpload(this)">
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
+            <button type="button" class="action-btn" style="background:#008055; width:auto; flex:none; padding: 6px 16px;" onclick="saveClinicProfileSettings()">💾 Save Clinic Branding</button>
+          </div>
+
+          <div class="grid">
+            <div>
+              <label>Clinic Name (English):</label>
+              <input type="text" id="cfgClinicNameEn" placeholder="Clinical Medical Center">
+            </div>
+            <div>
+              <label>Clinic Name (Myanmar):</label>
+              <input type="text" id="cfgClinicNameMm" placeholder="အထွေထွေရောဂါကုဆေးခန်း">
+            </div>
+            <div>
+              <label>Clinic Phone Numbers (separated by |):</label>
+              <input type="text" id="cfgClinicPhone" placeholder="09 12345678 | 09 23456789">
+            </div>
+            <div>
+              <label>Clinic Operating Hours:</label>
+              <input type="text" id="cfgClinicHours" placeholder="နံနက် ၉ နာရီမှ နေ့လည် ၁၂ နာရီထိ / ညနေ ၄ နာရီမှ ည ၈ နာရီထိ">
+            </div>
+            <div class="full-width">
+              <label>Clinic Address:</label>
+              <input type="text" id="cfgClinicAddress" placeholder="အမှတ် ---၊ ---လမ်း၊-- ရပ်ကွက်၊ ------ မြို့နယ်">
+            </div>
+            <div class="full-width">
+              <label>Cover Card Services Provided (Enter 1 service per line):</label>
+              <textarea id="cfgClinicServices" style="height: 100px;" placeholder="အထွေထွေ ရောဂါအမျိုးမျိုး ကုသပေးခြင်း&#10;သွေးအုပ်စုခွဲပေးခြင်း..."></textarea>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- 1. QUICK-PICK PRESCRIBING MEDICATIONS -->
+      <details class="settings-acc">
+        <summary style="color:#008055;">💊 Quick-Pick Medications</summary>
+        <div class="acc-body">
+          <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <input type="text" id="cfgQuickCat" placeholder="Category (e.g. Analgesics)" style="flex:1;">
+            <input type="text" id="cfgQuickDrug" placeholder="Drug & Dose (e.g. Paracetamol 500mg bd)" style="flex:2;">
+            <button type="button" class="action-btn" style="background:#008055; width:auto; flex:none; padding:6px 14px;" onclick="addQuickPickItem()">➕ Add</button>
+          </div>
+          <div id="cfgQuickList" style="max-height:180px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px; padding:6px;"></div>
+        </div>
+      </details>
+
+      <!-- 2. ALLERGY DRUG CLASSES -->
+      <details class="settings-acc">
+        <summary style="color:#c00;">🚨 Drug Allergy Classes</summary>
+        <div class="acc-body">
+          <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <input type="text" id="cfgAllergyGroup" placeholder="Group (e.g. penicillin)" style="flex:1;">
+            <input type="text" id="cfgAllergyMembers" placeholder="Members (e.g. amoxicillin, augmentin)" style="flex:2;">
+            <button type="button" class="action-btn" style="background:#c00; width:auto; flex:none; padding:6px 14px;" onclick="addAllergyGroupItem()">➕ Add</button>
+          </div>
+          <div id="cfgAllergyList" style="max-height:180px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px; padding:6px;"></div>
+        </div>
+      </details>
+
+      <!-- 3. DRUG INTERACTION RISK MATRIX -->
+      <details class="settings-acc">
+        <summary style="color:#d97706;">⚡ Interaction Risk Matrix</summary>
+        <div class="acc-body">
+          <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <input type="text" id="cfgIntDrugA" placeholder="Drug A (e.g. warfarin)" style="flex:1;">
+            <input type="text" id="cfgIntDrugB" placeholder="Drug B (e.g. aspirin)" style="flex:1;">
+            <input type="text" id="cfgIntSeverity" placeholder="Severity (e.g. Major Bleeding Risk)" style="flex:1.5;">
+            <button type="button" class="action-btn" style="background:#d97706; width:auto; flex:none; padding:6px 14px;" onclick="addInteractionRuleItem()">➕ Add</button>
+          </div>
+          <div id="cfgInteractionList" style="max-height:180px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px; padding:6px;"></div>
+        </div>
+      </details>
+
+      <!-- 4. LABORATORY CATALOG -->
+      <details class="settings-acc">
+        <summary style="color:#0284c7;">🧪 Laboratory Investigation Catalog</summary>
+        <div class="acc-body">
+          <div style="font-size:11.5px; color:#64748b; margin-bottom:8px;">
+            Click any lab test below to edit its category, name, total price, or clinic share. (Clinic share is hidden on receipts and lab request forms.)
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="cfgLabCat" placeholder="Category (e.g. Hematology)" style="flex:1; min-width:130px; margin:0;">
+            <input type="text" id="cfgLabTest" placeholder="Test Name (e.g. Serum Ferritin)" style="flex:2; min-width:170px; margin:0;">
+            <input type="number" id="cfgLabPrice" placeholder="Total Price (Ks)" style="flex:1; min-width:105px; margin:0;">
+            <input type="number" id="cfgLabClinic" placeholder="Clinic Share (Ks)" style="flex:1; min-width:105px; margin:0;">
+            <button type="button" id="cfgLabSaveBtn" class="action-btn" style="background:#0284c7; width:auto; flex:none; padding:7px 14px;" onclick="addOrUpdateLabCatalogItem()">➕ Add</button>
+            <button type="button" id="cfgLabCancelBtn" class="action-btn" style="display:none; background:#64748b; width:auto; flex:none; padding:7px 10px;" onclick="cancelLabEdit()">Cancel</button>
+          </div>
+          <div id="cfgLabList" style="max-height:220px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px; padding:4px;"></div>
+        </div>
+      </details>
+
+      <!-- 5. IMAGING & RADIOLOGY CATALOG -->
+      <details class="settings-acc">
+        <summary style="color:#0d9488;">🖼️ Imaging & Radiology Catalog</summary>
+        <div class="acc-body">
+          <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <input type="text" id="cfgImgModality" placeholder="Modality (e.g. Ultrasound, X-Ray)" style="flex:1;">
+            <input type="text" id="cfgImgScan" placeholder="Scan Name (e.g. USG KUB / Pelvis)" style="flex:2;">
+            <button type="button" class="action-btn" style="background:#0d9488; width:auto; flex:none; padding:6px 14px;" onclick="addImagingCatalogItem()">➕ Add</button>
+          </div>
+          <div id="cfgImgList" style="max-height:180px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px; padding:6px;"></div>
+        </div>
+      </details>
+
+      <!-- 6. RAPID IN-CLINIC POC TESTS -->
+      <details class="settings-acc">
+        <summary style="color:#059669;">🩸 Point-of-Care Rapid Tests</summary>
+        <div class="acc-body">
+          <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <input type="text" id="cfgPocKey" placeholder="Key (e.g. poc_covid)" style="flex:1;">
+            <input type="text" id="cfgPocName" placeholder="Test Name (e.g. COVID-19 Ag)" style="flex:1.5;">
+            <input type="text" id="cfgPocOpts" placeholder="Dropdown Options (Comma separated)" style="flex:2;">
+            <button type="button" class="action-btn" style="background:#059669; width:auto; flex:none; padding:6px 14px;" onclick="addRapidCatalogItem()">➕ Add</button>
+          </div>
+          <div id="cfgPocList" style="max-height:180px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px; padding:6px;"></div>
+        </div>
+      </details>
+
+      <!-- 7. VACCINATION PROTOCOL BUILDER -->
+      <details class="settings-acc">
+        <summary style="color:#008055;">💉 Vaccination Protocols & Schedules</summary>
+        <div class="acc-body">
+          <div class="grid" style="grid-template-columns: 1fr 1fr 1fr 1.5fr auto; gap:6px; margin-bottom:10px;">
+            <input type="text" id="cfgVaxKey" placeholder="Protocol Key (e.g. hepb)">
+            <input type="text" id="cfgVaxName" placeholder="Protocol Name (e.g. Hepatitis B Adult)">
+            <input type="text" id="cfgVaxLabel" placeholder="Dose Label (e.g. Dose 2)">
+            <div style="display:flex; gap:4px;">
+              <input type="number" id="cfgVaxDays" placeholder="Days" style="padding:4px;">
+              <input type="number" id="cfgVaxMonths" placeholder="Months" style="padding:4px;">
+              <input type="number" id="cfgVaxYears" placeholder="Years" style="padding:4px;">
+            </div>
+            <button type="button" class="action-btn" style="background:#008055; width:auto; flex:none; padding:6px 14px;" onclick="addVaccineDoseItem()">➕ Add Dose</button>
+          </div>
+          <div id="cfgVaxList" style="max-height:200px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px; padding:6px;"></div>
+        </div>
+      </details>
+
+      <!-- 7b. FEE & PROCEDURE CATALOG -->
+      <details class="settings-acc">
+        <summary style="color:#008055;">💰 Fee, Consultation & Procedure Catalog</summary>
+        <div class="acc-body">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <label style="display:inline-flex; align-items:center; gap:6px; margin:0; font-size:12px; font-weight:bold; color:#334155; cursor:pointer;">
+              <input type="checkbox" id="cfgShowFeeOnRx" style="width:auto; margin:0;" onchange="saveFeeSystemSettings()">
+              Show fee summary at bottom of printed prescription
+            </label>
+          </div>
+
+          <!-- Locked System Base Fees -->
+          <div class="grid" style="grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:12px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;">
+            <div>
+              <label style="margin-top:0; font-size:12px;">🔒 Service Charge (Auto, hidden):</label>
+              <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
+                <input type="number" id="cfgServiceCharge" placeholder="Price (Ks)" style="margin:0;">
+                <button type="button" class="action-btn" style="background:#008055; width:auto; flex:none; padding:7px 10px; font-size:12px;" onclick="saveFeeSystemSettings(true)">Save</button>
+              </div>
+            </div>
+            <div>
+              <label style="margin-top:0; font-size:12px;">🔒 Home Visit Charge (Auto when toggled):</label>
+              <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
+                <input type="number" id="cfgHomeVisitCharge" placeholder="Price (Ks)" style="margin:0;">
+                <button type="button" class="action-btn" style="background:#0284c7; width:auto; flex:none; padding:7px 10px; font-size:12px;" onclick="saveFeeSystemSettings(true)">Save</button>
+              </div>
+            </div>
+            <div>
+              <label style="margin-top:0; font-size:12px;">🔒 Doctor Fees (Auto, FOC toggleable):</label>
+              <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
+                <input type="number" id="cfgDoctorFee" placeholder="Price (Ks)" style="margin:0;">
+                <button type="button" class="action-btn" style="background:#008055; width:auto; flex:none; padding:7px 10px; font-size:12px;" onclick="saveFeeSystemSettings(true)">Save</button>
+              </div>
+            </div>
+            <div>
+              <label style="margin-top:0; font-size:12px;">🔒 Home Visit Doctor Fees (Auto when toggled):</label>
+              <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
+                <input type="number" id="cfgHomeVisitDoctorFee" placeholder="Price (Ks)" style="margin:0;">
+                <button type="button" class="action-btn" style="background:#0284c7; width:auto; flex:none; padding:7px 10px; font-size:12px;" onclick="saveFeeSystemSettings(true)">Save</button>
+              </div>
+            </div>
+            <div>
+              <label style="margin-top:0; font-size:12px;">🔒 Lab service (Auto when labs billed, hidden):</label>
+              <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
+                <input type="number" id="cfgLabServiceFee" placeholder="Total (Ks)" style="margin:0;">
+                <input type="number" id="cfgLabServiceClinic" placeholder="Clinic (Ks)" style="margin:0;">
+                <button type="button" class="action-btn" style="background:#0284c7; width:auto; flex:none; padding:7px 10px; font-size:12px;" onclick="saveFeeSystemSettings(true)">Save</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Editable Procedure / Service Catalog -->
+          <div style="font-size:11.5px; color:#64748b; margin-bottom:6px;">
+            Click any row below to edit. Category controls auto-fill: <b>Procedure</b> &rarr; Treatments, <b>Special Examination</b> &rarr; Examinations, <b>Special Investigation</b> &rarr; Investigations, <b>Service</b> &rarr; Receipt only.
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
+            <select id="cfgFeeCat" style="flex:1.2; min-width:160px; margin:0;">
+              <option value="Service">Service</option>
+              <option value="Procedure" selected>Procedure</option>
+              <option value="Special Examination">Special Examination</option>
+              <option value="Special Investigation">Special Investigation</option>
+            </select>
+            <input type="text" id="cfgFeeName" placeholder="Item Name (e.g. Wound Dressing)" style="flex:2; min-width:170px; margin:0;">
+            <input type="number" id="cfgFeePrice" placeholder="Total Price (Ks)" style="flex:1; min-width:110px; margin:0;">
+            <input type="number" id="cfgFeeClinic" placeholder="Clinic Share (Ks)" style="flex:1; min-width:110px; margin:0;">
+            <button type="button" id="cfgFeeSaveBtn" class="action-btn" style="background:#008055; width:auto; flex:none; padding:7px 14px;" onclick="addOrUpdateFeeCatalogItem()">➕ Add</button>
+            <button type="button" id="cfgFeeCancelBtn" class="action-btn" style="display:none; background:#64748b; width:auto; flex:none; padding:7px 10px;" onclick="cancelFeeEdit()">Cancel</button>
+          </div>
+          <div id="cfgFeeList" style="max-height:220px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px; padding:4px;"></div>
+        </div>
+      </details>
+
+      <!-- 7c. INJECTION PRICE LIST CATALOG -->
+      <details class="settings-acc">
+        <summary style="color:#0284c7;">💉 Injection Price List</summary>
+        <div class="acc-body">
+          <div style="font-size:11.5px; color:#64748b; margin-bottom:8px;">
+            Click any injection below to edit. Doctors pick from this list when clicking <b>💉 Injection...</b> in Procedures. (Clinic share is hidden on receipts.)
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="cfgInjName" placeholder="Injection & Dose (e.g. IV Furosemide 20 mg)" style="flex:2.5; min-width:200px; margin:0;">
+            <input type="number" id="cfgInjPrice" placeholder="Total Price (Ks)" style="flex:1; min-width:110px; margin:0;">
+            <input type="number" id="cfgInjClinic" placeholder="Clinic Share (Ks)" style="flex:1; min-width:110px; margin:0;">
+            <button type="button" id="cfgInjSaveBtn" class="action-btn" style="background:#0284c7; width:auto; flex:none; padding:7px 14px;" onclick="addOrUpdateInjectionCatalogItem()">➕ Add</button>
+            <button type="button" id="cfgInjCancelBtn" class="action-btn" style="display:none; background:#64748b; width:auto; flex:none; padding:7px 10px;" onclick="cancelInjectionEdit()">Cancel</button>
+          </div>
+          <div id="cfgInjList" style="max-height:190px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px; padding:4px;"></div>
+        </div>
+      </details>
+
+      <!-- 8. BACKEND CONNECTION & KEYS -->
+      <details class="settings-acc" style="background:#f8fafc;">
+        <summary style="color:#334155;">🔒 Deltabase Realtime & Cold Backup Webhook Connections</summary>
+        <div class="acc-body">
+          <div class="grid">
+            <div>
+              <label>Deltabase Project URL:</label>
+              <input type="password" id="cfgSupabaseUrl" placeholder="https://xyzproject.supabase.co" autocomplete="off">
+            </div>
+            <div>
+              <label>Deltabase Anon Public API Key:</label>
+              <input type="password" id="cfgSupabaseKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off">
+            </div>
+            <div>
+              <label>Cold Backup Webhook URL (Database Url):</label>
+              <input type="password" id="cfgScriptUrlInput" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+            </div>
+            <div>
+              <label>Google Gemini API Key:</label>
+              <input type="password" id="cfgGeminiKeyInput" placeholder="AIzaSy..." autocomplete="off">
+            </div>
+          </div>
+          
+          <button type="button" class="action-btn" style="background:#334155; margin-top:12px; width:100%;" onclick="saveSystemCredentials()">💾 Save Connection Parameters</button>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button type="button" class="action-btn" style="background:#0284c7; padding:9px; font-size:12px;" onclick="exportSetupCode()">📋 Copy Setup Code (For Phone)</button>
+            <button type="button" class="action-btn" style="background:#0d9488; padding:9px; font-size:12px;" onclick="importSetupCode()">📥 Paste Setup Code</button>
+          </div>
+
+          <!-- COLD BACKUP & RESTORE ENGINE -->
+          <div style="margin-top: 20px; border-top: 1px dashed #cbd5e1; padding-top: 15px;">
+            <h4 style="margin: 0 0 6px 0; color: #0d5c75;">☁️ Unified Cold Backup & Restore</h4>
+            <p style="font-size: 11px; color: #64748b; margin-top: 0; margin-bottom: 10px;">
+              Backup or restore patients, past appointment records, clinic branding, and catalogs to/from Cold Backup storage simultaneously.
+            </p>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="action-btn btn-sync" style="background: #2e7d32; padding: 10px; font-size: 12px; flex: 1;" onclick="syncAllToSheets()">
+                ☁️ Backup All Data & Presets to Cold Backup
+              </button>
+              <button type="button" class="action-btn" style="background: #0d5c75; padding: 10px; font-size: 12px; flex: 1;" onclick="importFromGoogleSheets()">
+                📥 Download & Restore from Cold Backup
+              </button>
+            </div>
+          </div>
+
+          <!-- INITIAL DELTABASE MIGRATION ENGINE -->
+          <div style="margin-top: 20px; border-top: 1px dashed #cbd5e1; padding-top: 15px;">
+            <h4 style="margin: 0 0 6px 0; color: #008055;">🚀 Initial Deltabase Cloud Migration</h4>
+            <p style="font-size: 11px; color: #64748b; margin-top: 0; margin-bottom: 10px;">
+              Upload all local IndexedDB patient files and past clinical visits to Deltabase in structured batches. Run this once on your primary device.
+            </p>
+            <button type="button" class="action-btn" style="background: #008055; width: 100%; padding: 10px;" onclick="uploadWholeDatabaseToSupabase()">
+              🚀 Upload Entire Local Database to Deltabase
+            </button>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div style="margin-top:20px; text-align:right;">
+      <button type="button" class="action-btn" style="background-color: #64748b; width: auto; padding: 10px 24px;" onclick="closeSettingsModal()">Close</button>
+    </div>
+  </div>
+</div>
+  <div id="statusMsg" class="status">Connecting to local IndexedDB...</div>
+</div>
+
+<!-- MODAL: CONSOLIDATE & MERGE PATIENT PROFILES (WITH FAST LIVE SEARCH) -->
+<div id="mergeModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 900px;">
+    <div class="modal-header">
+      <h3 style="color: #d97706;">🔀 Consolidate & Merge Duplicate Patient Profiles</h3>
+      <button class="close-modal-btn" onclick="closeMergeModal()">&times;</button>
+    </div>
+
+    <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 10px 14px; font-size: 12px; line-height: 1.5; color: #92400e; margin-bottom: 15px;">
+      <b>⚠️ How Consolidation Works:</b><br>
+      • <b>Master Record (Profile A)</b> will be kept. Its primary demographics (Name, Age, Sex, Phone, Address) will be retained.<br>
+      • All historical appointment visits belonging to <b>Duplicate Record (Profile B)</b> will be safely reassigned to Profile A.<br>
+      • Profile B will be stripped of clinical attributes and marked as retired.
+    </div>
+
+    <div class="grid" style="margin-bottom: 12px;">
+      <!-- Master Picker Panel -->
+      <div class="merge-picker-box" style="border-top: 3px solid #008055;">
+        <label style="color: #008055; font-weight: bold; margin-top: 0;">1. Select Primary / Master Profile (Keep):</label>
+        <input type="text" id="mergeMasterSearch" placeholder="Type name, phone, address, or ID..." oninput="filterMergeList('master')" style="font-size: 12px; padding: 6px;">
+        <div id="mergeMasterList" class="merge-search-results"></div>
+        <input type="hidden" id="mergeMasterId">
+      </div>
+
+      <!-- Duplicate Picker Panel -->
+      <div class="merge-picker-box" style="border-top: 3px solid #d9534f;">
+        <label style="color: #d9534f; font-weight: bold; margin-top: 0;">2. Select Duplicate Profile (Retire & Merge):</label>
+        <input type="text" id="mergeDuplicateSearch" placeholder="Type name, phone, address, or ID..." oninput="filterMergeList('duplicate')" style="font-size: 12px; padding: 6px;">
+        <div id="mergeDuplicateList" class="merge-search-results"></div>
+        <input type="hidden" id="mergeDuplicateId">
+      </div>
+    </div>
+
+    <!-- Side-by-Side Comparison Container -->
+    <div id="mergeComparisonContainer" style="margin-top: 15px;"></div>
+
+    <div style="margin-top: 15px; border-top: 1px solid #ddd; padding-top: 10px; font-size: 13px;">
+      <label style="font-weight: bold; margin-bottom: 6px;">Merge Clinical History Options:</label>
+      <label style="display: flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+        <input type="checkbox" id="mergeUnionPmh" checked style="width: auto; margin: 0;"> Combine Past Medical Histories (PMH)
+      </label>
+      <label style="display: flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer; margin-top: 4px;">
+        <input type="checkbox" id="mergeUnionAllergies" checked style="width: auto; margin: 0;"> Combine Known Drug Allergies (DH)
+      </label>
+      <label style="display: flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer; margin-top: 4px;">
+        <input type="checkbox" id="mergeUnionMeds" checked style="width: auto; margin: 0;"> Combine Current Medications
+      </label>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn btn-save" style="background-color: #d97706;" onclick="executePatientMerge()">⚠️ Confirm & Execute Merge</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeMergeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+  <script src="../core.js"></script>
+
+<!-- MODAL: LAB REQUEST SELECTOR -->
+<div id="labModal" class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>🧪 Select Laboratory Investigations</h3>
+      <button class="close-modal-btn" onclick="closeLabModal()">&times;</button>
+    </div>
+
+    <label>Form Date:</label>
+    <input type="text" id="labFormDate" style="font-weight: bold;">
+
+    <label style="margin-top: 15px;">Tests / Investigations to Request (Comma separated):</label>
+    <textarea id="labCustomInput" style="height: 110px;" placeholder="e.g. FBC, Serum Creatinine, Thyroid Function Test, Serum Ferritin, CRP"></textarea>
+
+    <label>Clinical Details / Provisional Diagnosis:</label>
+    <input type="text" id="labIndication" placeholder="e.g. Fever for 5 days, suspect Dengue">
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn btn-save" onclick="printLabRequest()">🖨️ Print Lab Order</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeLabModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: IMAGING REQUEST SELECTOR -->
+<div id="imagingModal" class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>🖼️ Select Imaging & Diagnostics</h3>
+      <button class="close-modal-btn" onclick="closeImagingModal()">&times;</button>
+    </div>
+
+    <label>Form Date:</label>
+    <input type="text" id="imgFormDate" style="font-weight: bold;">
+
+    <label style="margin-top: 15px;">Available Scans (From Catalog):</label>
+    <div class="lab-grid" id="dynamicImagingGrid"></div>
+
+    <div style="border-top: 1px solid #ddd; padding-top: 15px; margin-top: 15px; margin-bottom: 15px;">
+      <h4 style="margin: 0 0 10px 0; color: #0d5c75;">Advanced Details (CT / MRI Only)</h4>
+      <div class="grid">
+        <div>
+          <label>Contrast Requirement:</label>
+          <select id="imgContrast">
+            <option value="None">None (Plain Scan)</option>
+            <option value="IV Contrast">IV Contrast</option>
+            <option value="Oral Contrast">Oral Contrast</option>
+            <option value="IV & Oral Contrast">IV & Oral Contrast</option>
+          </select>
+        </div>
+        <div>
+          <label>Latest S. Creatinine Level:</label>
+          <input type="text" id="imgCreatinine" placeholder="e.g. 0.9 mg/dL">
+        </div>
+        <div>
+          <label>Date of Creatinine Test:</label>
+          <input type="text" id="imgCreatinineDate" placeholder="e.g. 15/07/2026">
+        </div>
+        <div class="full-width">
+          <label class="lab-item" style="background: #fff3cd; border-color: #ffeeba; color: #856404; font-weight: bold;">
+            <input type="checkbox" id="imgMriSafety"> 
+            MRI Safety Cleared (No pacemaker, cochlear implant, or metallic foreign bodies)
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <label>Additional / Custom Scans (Comma separated):</label>
+    <textarea id="imgCustomInput" placeholder="e.g. CT Brain Non-Contrast, MRI Lumbar Spine, USG Right Breast"></textarea>
+
+    <label>Clinical Details / Provisional Diagnosis:</label>
+    <input type="text" id="imgIndication" placeholder="e.g. Suspected Renal Calculus, Rule out Pneumonia">
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn btn-save" onclick="printImagingRequest()">🖨️ Print Imaging Order</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeImagingModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: REFERRAL LETTER EDITOR -->
+<div id="referralModal" class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>✉️ Clinical Referral Letter</h3>
+      <button class="close-modal-btn" onclick="closeReferralModal()">&times;</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Form Date:</label>
+        <input type="text" id="refFormDate" style="font-weight: bold;">
+      </div>
+      <div>
+        <label>Referral Priority:</label>
+        <select id="refPriority">
+          <option value="Routine">Routine</option>
+          <option value="Urgent">Urgent</option>
+          <option value="EMERGENCY">EMERGENCY</option>
+        </select>
+      </div>
+    </div>
+
+    <label style="margin-top: 10px;">To (Referred Doctor, Specialty, Hospital): <span class="required">*</span></label>
+    <input type="text" id="refTo" placeholder="e.g. The On-Duty Physician / Emergency Dept, Yangon General Hospital">
+
+    <div class="grid">
+      <div>
+        <label>Provisional Diagnosis (Dx):</label>
+        <input type="text" id="refDx" placeholder="Auto-filled from diagnosis...">
+      </div>
+      <div>
+        <label>Reason for Referral:</label>
+        <input type="text" id="refReason" placeholder="e.g. specialist opinion, admission, surgical review">
+      </div>
+    </div>
+
+    <label>Chief Complaint & History:</label>
+    <textarea id="refCcHistory" style="height: 55px;" placeholder="Summary of presenting illness..."></textarea>
+
+    <div class="grid">
+      <div>
+        <label>Physical Examination:</label>
+        <textarea id="refExam" style="height: 45px;" placeholder="Key clinical exam findings..."></textarea>
+      </div>
+      <div>
+        <label>Investigations:</label>
+        <textarea id="refInv" style="height: 45px;" placeholder="Lab/imaging results (hidden if NR)..."></textarea>
+      </div>
+    </div>
+
+    <label>Treatment Provided at Clinic:</label>
+    <textarea id="refTreatment" style="height: 45px;" placeholder="Acute medications, IV fluids, oxygen given..."></textarea>
+
+    <label>Additional Custom Remarks / Notes (Optional):</label>
+    <textarea id="refCustomNotes" style="height: 45px;" placeholder="e.g. Patient is accompanied by family; relevant lab reports attached..."></textarea>
+
+    <div class="grid" style="margin-top: 6px; padding-top: 10px; border-top: 1px dashed #ccc;">
+      <div>
+        <label>Referring Doctor Name (Optional, saved):</label>
+        <input type="text" id="refDocName" placeholder="e.g. Dr. ...">
+      </div>
+      <div>
+        <label>Credentials / SAMA / Phone (Optional, saved):</label>
+        <input type="text" id="refDocCreds" placeholder="e.g. M.B.,B.S | SAMA-12345 | 09...">
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn btn-save" onclick="printReferralLetter()">🖨️ Print Referral Letter</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeReferralModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+<!-- MODAL: MEDICAL CERTIFICATE EDITOR -->
+<div id="mcModal" class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>📝 Medical Certificate / Sick Leave</h3>
+      <button class="close-modal-btn" onclick="closeMcModal()">&times;</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Issue Date:</label>
+        <input type="text" id="mcFormDate" style="font-weight: bold;">
+      </div>
+      <div>
+        <label>Examination Date:</label>
+        <input type="text" id="mcExamDate" style="font-weight: bold;">
+      </div>
+      <div>
+        <label>Leave Duration (Days):</label>
+        <input type="number" id="mcDays" value="1" min="1" oninput="calculateMcEndDate()">
+      </div>
+      <div>
+        <label>Status / Fitness:</label>
+        <select id="mcFitness">
+          <option value="unfit for duty / work">Unfit for Duty / Work</option>
+          <option value="unfit to attend classes / school">Unfit for School / Classes</option>
+          <option value="recommended light duty only">Fit for Light Duty Only</option>
+        </select>
+      </div>
+      <div>
+        <label>Start Date:</label>
+        <input type="text" id="mcStartDate" oninput="calculateMcEndDate()">
+      </div>
+      <div>
+        <label>End Date (Inclusive):</label>
+        <input type="text" id="mcEndDate">
+      </div>
+    </div>
+
+    <label style="margin-top: 12px;">Medical Condition / Reason (General Term):</label>
+    <input type="text" id="mcCondition" placeholder="e.g. Acute Gastroenteritis, Upper Respiratory Tract Infection">
+
+    <label>Additional Remarks / Work Restrictions (Optional):</label>
+    <textarea id="mcRemarks" placeholder="e.g. Advised rest; avoid heavy lifting for 3 days..."></textarea>
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn btn-save" style="background-color: #8e44ad;" onclick="printMedicalCertificate()">🖨️ Print Medical Certificate</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeMcModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: FIT FOR DUTY / CLASS CERTIFICATE EDITOR -->
+<div id="fitModal" class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 style="color: #2563eb;">🏅 Fit for Duty / Class Certificate</h3>
+      <button class="close-modal-btn" onclick="closeFitModal()">&times;</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Issue Date:</label>
+        <input type="text" id="fitFormDate" style="font-weight: bold;">
+      </div>
+      <div>
+        <label>Examination Date:</label>
+        <input type="text" id="fitExamDate" style="font-weight: bold;">
+      </div>
+      <div>
+        <label>Certificate Category:</label>
+        <select id="fitCertType">
+          <option value="FITNESS FOR DUTY / EMPLOYMENT">Fit for Duty / Employment</option>
+          <option value="FITNESS TO ATTEND SCHOOL / CLASSES">Fit to Attend Classes / School</option>
+          <option value="FITNESS FOR SPORTS & PHYSICAL ACTIVITY">Fit for Sports / Physical Training</option>
+          <option value="GENERAL MEDICAL FITNESS CERTIFICATE">General Medical Clearance</option>
+        </select>
+      </div>
+      <div>
+        <label>Clinical Determination:</label>
+        <select id="fitStatus">
+          <option value="FIT without restrictions">FIT without restrictions</option>
+          <option value="FIT with specific restrictions / accommodations">FIT with specific restrictions</option>
+          <option value="TEMPORARILY UNFIT pending re-evaluation">TEMPORARILY UNFIT (Pending Review)</option>
+        </select>
+      </div>
+      <div class="full-width">
+        <label>Vitals & Basic Clinical Assessment Summary:</label>
+        <input type="text" id="fitVitalsSummary" placeholder="Auto-populated from visit vitals...">
+      </div>
+      <div class="full-width">
+        <label>Physical Examination & Health Findings:</label>
+        <textarea id="fitExamFindings" placeholder="e.g. Physical examination unremarkable. Vision, hearing, and cardiovascular systems clinically clear."></textarea>
+      </div>
+      <div class="full-width">
+        <label>Specific Work / School Accommodations or Limitations (Optional):</label>
+        <textarea id="fitRestrictions" placeholder="e.g. Exempt from vigorous physical education for 1 week; avoid lifting >15kg..."></textarea>
+      </div>
+      <div class="full-width">
+        <label>Doctor's Additional Notes / Clinical Remarks (Optional):</label>
+        <textarea id="fitDoctorNotes" placeholder="e.g. Patient has completed required recovery and is medically cleared to resume normal routines."></textarea>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn btn-save" style="background-color: #2563eb;" onclick="printFitCertificate()">🖨️ Print Fitness Certificate</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeFitModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: DEATH CERTIFICATE EDITOR (WHO FRAMEWORK) -->
+<div id="deathModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 750px;">
+    <div class="modal-header">
+      <h3 style="color: #334155;">🕊️ Medical Certificate of Cause of Death (WHO Framework)</h3>
+      <button class="close-modal-btn" onclick="closeDeathModal()">&times;</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Issue Date:</label>
+        <input type="text" id="deathIssueDate" style="font-weight: bold;">
+      </div>
+      <div>
+        <label>Deceased Full Name:</label>
+        <input type="text" id="deathName">
+      </div>
+      <div>
+        <label>Age:</label>
+        <input type="text" id="deathAge">
+      </div>
+      <div>
+        <label>Sex:</label>
+        <select id="deathSex">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+        </select>
+      </div>
+      <div>
+        <label>Date of Death:</label>
+        <input type="text" id="deathDate">
+      </div>
+      <div>
+        <label>Time of Death:</label>
+        <input type="text" id="deathTime" placeholder="e.g. 08:30 AM">
+      </div>
+      <div class="full-width">
+        <label>Usual Residence / Address:</label>
+        <input type="text" id="deathResidence" placeholder="Deceased's home address">
+      </div>
+      <div class="full-width">
+        <label>Place of Death:</label>
+        <input type="text" id="deathPlace" value="Residence / Home">
+      </div>
+    </div>
+
+    <div style="margin-top: 15px; border-top: 1px solid #ddd; padding-top: 10px;">
+      <h4 style="margin: 0 0 8px 0; color: #1e293b;">WHO Cause of Death Framework:</h4>
+      
+      <label style="font-size: 12px; margin-top: 4px;"><b>Part I: Disease or condition directly leading to death</b></label>
+      <input type="text" id="deathCauseA" placeholder="Line (a): Immediate cause of death">
+      <input type="text" id="deathCauseB" placeholder="Line (b): Due to (or as a consequence of)">
+      <input type="text" id="deathCauseC" placeholder="Line (c): Underlying antecedent cause (basic condition)">
+
+      <label style="font-size: 12px; margin-top: 10px;"><b>Part II: Other significant contributory conditions (not related to Part I)</b></label>
+      <textarea id="deathCausePart2" placeholder="e.g. Diabetes Mellitus Type 2, Hypertension"></textarea>
+    </div>
+
+    <div class="grid" style="margin-top: 10px;">
+      <div>
+        <label>Certifying Doctor's Name:</label>
+        <input type="text" id="deathDocName" placeholder="Dr. ...">
+      </div>
+      <div>
+        <label>Medical Reg / SAMA No.:</label>
+        <input type="text" id="deathDocSama" placeholder="e.g. SAMA-12345">
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn btn-save" style="background-color: #334155;" onclick="printDeathCertificate(false)">🖨️ Print Form (With Data)</button>
+      <button class="action-btn" style="background-color: #475569;" onclick="printDeathCertificate(true)">✍️ Print Blank Form (For Ballpen)</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeDeathModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: POC RAPID TEST RESULT SELECTOR -->
+<div id="pocModal" class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>🩸 In-Clinic Rapid Test Results</h3>
+      <button class="close-modal-btn" onclick="closePocModal()">&times;</button>
+    </div>
+
+    <label>Report Date:</label>
+    <input type="text" id="pocFormDate" style="font-weight: bold;">
+
+    <div style="margin-top: 15px; border: 1px solid #e0e0e0; padding: 12px; border-radius: 6px; background: #fafafa;">
+      <h4 style="margin: 0 0 10px 0; color: #008055;">Available Point-of-Care Tests (From Catalog)</h4>
+      <div id="dynamicPocRows"></div>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn btn-save" onclick="printPocReport()">🖨️ Print Test Report</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closePocModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: VACCINATION SCHEDULE PLANNER -->
+<div id="vaccineModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 750px;">
+    <div class="modal-header">
+      <h3>💉 Vaccination Schedule Planner</h3>
+      <button class="close-modal-btn" onclick="closeVaccineModal()">&times;</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Select Protocol / Vaccine:</label>
+        <select id="vaxProtocolSelect" onchange="loadVaccineProtocol()"></select>
+      </div>
+      <div>
+        <label>First Dose / Anchor Date:</label>
+        <input type="text" id="vaxStartDate" placeholder="DD/MM/YYYY" style="font-weight: bold;" oninput="recalculateVaccineDates()">
+      </div>
+    </div>
+
+    <label style="margin-top: 15px;">Target Schedule Timeline (Editable):</label>
+    <table style="width: 100%; font-size: 13px;">
+      <thead>
+        <tr style="background: #f0f0f0;">
+          <th style="width: 10%;">Dose #</th>
+          <th style="width: 55%;">Dose Description / Label</th>
+          <th style="width: 35%;">Scheduled Target Date</th>
+        </tr>
+      </thead>
+      <tbody id="vaxScheduleEditorRows"></tbody>
+    </table>
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn btn-save" onclick="printVaccineSchedule()">🖨️ Print Vaccination Schedule</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeVaccineModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: BP CHART SELECTOR -->
+<div id="bpChartModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 600px;">
+    <div class="modal-header">
+      <h3 style="color: #c0392b;">🫀 Blood Pressure Monitoring Chart Setup</h3>
+      <button class="close-modal-btn" onclick="closeBpChartModal()">&times;</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Start / Issue Date:</label>
+        <input type="text" id="bpChartDate" style="font-weight: bold;">
+      </div>
+      <div>
+        <label>Chart Duration:</label>
+        <select id="bpChartDuration">
+          <option value="14" selected>14 Days (2 Weeks)</option>
+          <option value="21">21 Days (3 Weeks)</option>
+          <option value="28">28 Days (4 Weeks)</option>
+        </select>
+      </div>
+      <div class="full-width">
+        <label>Target Blood Pressure (ရည်မှန်း သွေးပေါင်ချိန်):</label>
+        <input type="text" id="bpChartTarget" value="< 130/80 mmHg (သို့မဟုတ် ဆရာဝန် ညွှန်ကြားချက်အတိုင်း)">
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn" style="background-color: #c0392b;" onclick="printBpChart()">🖨️ Print BP Chart</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeBpChartModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: SUGAR CHART SELECTOR -->
+<div id="sugarChartModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 600px;">
+    <div class="modal-header">
+      <h3 style="color: #d35400;">🩸 Blood Sugar Monitoring Chart Setup</h3>
+      <button class="close-modal-btn" onclick="closeSugarChartModal()">&times;</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Start / Issue Date:</label>
+        <input type="text" id="sugarChartDate" style="font-weight: bold;">
+      </div>
+      <div>
+        <label>Chart Duration:</label>
+        <select id="sugarChartDuration">
+          <option value="14" selected>14 Days (2 Weeks)</option>
+          <option value="21">21 Days (3 Weeks)</option>
+          <option value="28">28 Days (4 Weeks)</option>
+        </select>
+      </div>
+      <div>
+        <label>Target Fasting (အစာမစားမီ ရည်မှန်းချက်):</label>
+        <input type="text" id="sugarTargetFasting" value="80 - 130 mg/dL">
+      </div>
+      <div>
+        <label>Target 2-Hr Post Meal (အစာစားပြီး ၂ နာရီ):</label>
+        <input type="text" id="sugarTargetPp" value="< 180 mg/dL">
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="action-btn" style="background-color: #d35400;" onclick="printSugarChart()">🖨️ Print Sugar Chart</button>
+      <button class="action-btn" style="background-color: #6c757d;" onclick="closeSugarChartModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- TEMPLATE 1: PATIENT CLINIC COVER CARD -->
+<div id="printPatientCard" class="print-page">
+  <div class="card-header-single">
+    <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+    <div id="cardClinicNameMm" class="clinic-name-myanmar"></div>
+    <div id="cardClinicAddress" class="clinic-address-text"></div>
+    <div id="cardClinicHours" class="clinic-hours-text"></div>
+  </div>
+
+  <div class="card-services-single">
+    <div id="cardServicesTitle" class="services-title"></div>
+    <ul id="cardServicesList" class="services-list-single"></ul>
+  </div>
+
+  <div class="patient-reg-box-single">
+    <div class="reg-title">ဆေးကုသမှုမှတ်တမ်း</div>
+    <div class="reg-single-col">
+      <div><b>အမည်:</b> <span id="cardPName"></span></div>
+      <div><b>အသက် / Gender:</b> <span id="cardPAgeSex"></span></div>
+      <div><b>ဖုန်းနံပါတ်:</b> <span id="cardPPhone"></span></div>
+      <div><b>နေရပ်လိပ်စာ:</b> <span id="cardPAddress"></span></div>
+    </div>
+    <div class="reg-footer-note">
+      * ဆေးခန်းသို့ လာတိုင်း ဤမှတ်တမ်းကို ယူဆောင်လာရန် *
+    </div>
+  </div>
+
+  <div class="print-page-break"></div>
+
+  <div class="card-header-single">
+    <div id="cardClinicNameEn" style="font-size: 22px; font-weight: bold; color: #008055; margin-bottom: 4px;"></div>
+    <div style="font-size: 16px; font-weight: bold;">Patient Medical Background & Baseline Summary</div>
+  </div>
+
+  <div class="history-summary-box">
+    <div class="history-item">
+      <div class="history-label">Past Medical History (PMH)</div>
+      <div class="history-value" id="cardPmh">None reported</div>
+    </div>
+
+    <div class="history-item allergy-item">
+      <div class="history-label" style="color: #c00;">Drug Allergies (DH)</div>
+      <div class="history-value" id="cardAllergy" style="font-weight: bold;">NKDA</div>
+    </div>
+
+    <div class="history-item">
+      <div class="history-label">စွဲသောက်ရန်ဆေးများ (Current Medications)</div>
+      <div class="history-value" id="cardCurrentMeds">None</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 60px; text-align: right; font-size: 13px;">
+    <b>Printed Date:</b> <span id="cardPrintDate"></span>
+  </div>
+</div>
+
+<!-- TEMPLATE 2: VISITATION PRESCRIPTION -->
+<div id="printPrescription" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="rxClinicTitle" style="font-size:22px; font-weight:bold; color:#00a0e9;"></div>
+        <div id="rxClinicSubtitle" style="font-size:13px; color:#333;"></div>
+      </div>
+    </div>
+    <div style="text-align:right; font-size:13px;">
+      <b>Appointment Date:</b> <span id="rxDate"></span>
+    </div>
+  </div>
+
+  <div class="rx-patient-box" style="grid-template-columns: 1fr 1fr;">
+    <div><b>Name:</b> <span id="rxPName"></span></div>
+    <div><b>Age / Gender:</b> <span id="rxPAgeSex"></span></div>
+    <div style="grid-column: span 2;"><b>Known Allergies:</b> <span id="rxPAllergy" style="color:#c00; font-weight:bold;"></span></div>
+  </div>
+
+  <div class="rx-section-title">CLINICAL FINDINGS</div>
+  <div style="font-size:13px; margin-top:8px; line-height:1.7;">
+    <div><b>Chief Complaint:</b> <span id="rxCc"></span></div>
+    <div><b>History:</b> <span id="rxHistory"></span></div>
+    <div><b>Vitals:</b> <span id="rxVitals"></span></div>
+    <div><b>Examinations:</b> <span id="rxExam"></span></div>
+    <div><b>Investigations:</b> <span id="rxInv"></span></div>
+    <div style="margin-top: 6px;"><b>Diagnosis:</b> <span id="rxDiag" style="font-weight: bold;"></span></div>
+  </div>
+
+  <div class="rx-section-title" style="margin-top:20px;">PRESCRIPTION (℞)</div>
+  <table class="rx-table">
+    <thead>
+      <tr>
+        <th style="width:8%;">#</th>
+        <th>Medication / Dosage / Instructions</th>
+      </tr>
+    </thead>
+    <tbody id="rxRows"></tbody>
+  </table>
+
+  <div class="rx-section-title" style="margin-top:20px;">ADVICE & FOLLOW-UP</div>
+  <div style="font-size:13px; margin-top:6px;">
+    <div><b>Follow Up:</b> <span id="rxFollowUp"></span></div>
+  </div>
+
+  <div class="rx-footer">
+    <div><i id="rxFooterName"></i></div>
+    <div class="sig-line">Doctor's Signature</div>
+  </div>
+
+  <div id="rxFeeSummaryBox" class="rx-fee-box" style="display:none; margin-top: 24px;">
+    <div class="rx-fee-line"><span>Doctor Fees:</span><b id="rxFeeDoctor">0 Ks</b></div>
+    <div class="rx-fee-line"><span>Procedure Charges:</span><b id="rxFeeProcedure">0 Ks</b></div>
+    <div class="rx-fee-line"><span>Investigation Charges:</span><b id="rxFeeLab">0 Ks</b></div>
+    <div class="rx-fee-total"><span>Total:</span><span id="rxFeeTotal">0 Ks</span></div>
+  </div>
+</div>
+
+<!-- TEMPLATE 3: LABORATORY REQUEST FORM -->
+<div id="printLabForm" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="labClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div id="labClinicSubtitle" style="font-size: 12px; color: #333;"></div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px;">
+      <b>Date:</b> <span id="labPrintDate"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title">LABORATORY INVESTIGATION ORDER</div>
+
+  <div class="rx-patient-box" style="margin-top: 15px; grid-template-columns: 1fr 1fr;">
+    <div><b>Patient Name:</b> <span id="labPName"></span></div>
+    <div><b>Age / Gender:</b> <span id="labPAgeSex"></span></div>
+  </div>
+
+  <div style="margin-top: 15px; font-size: 14px;">
+    <b>Clinical Indication / Diagnosis:</b> <span id="labPrintIndication" style="font-weight: bold; font-style: italic;">None specified</span>
+  </div>
+
+  <div class="rx-section-title" style="margin-top: 20px;">REQUESTED LABORATORY TESTS</div>
+  
+  <table class="lab-print-table">
+    <thead>
+      <tr>
+        <th style="width: 10%; text-align: center;">#</th>
+        <th>Test Description / Investigation Requested</th>
+      </tr>
+    </thead>
+    <tbody id="labPrintRows"></tbody>
+  </table>
+
+  <div class="rx-footer" style="margin-top: 80px;">
+    <div><i id="labFooterName"></i></div>
+    <div class="sig-line">Ordering Doctor's Signature</div>
+  </div>
+</div>
+
+<!-- TEMPLATE 4: IMAGING REQUEST FORM -->
+<div id="printImagingForm" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="imgClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div id="imgClinicSubtitle" style="font-size: 12px; color: #333;"></div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px;">
+      <b>Date:</b> <span id="imgPrintDate"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title">IMAGING & RADIOLOGY ORDER</div>
+
+  <div class="rx-patient-box" style="margin-top: 15px; grid-template-columns: 1fr 1fr;">
+    <div><b>Patient Name:</b> <span id="imgPName"></span></div>
+    <div><b>Age / Gender:</b> <span id="imgPAgeSex"></span></div>
+  </div>
+
+  <div style="margin-top: 15px; font-size: 14px;">
+    <b>Clinical Indication / Diagnosis:</b> <span id="imgPrintIndication" style="font-weight: bold; font-style: italic;">None specified</span>
+  </div>
+
+  <div id="printAdvancedImaging" style="display: none; border: 2px solid #d9534f; padding: 12px 15px; border-radius: 6px; margin-top: 15px; font-size: 13px; background: #fffafb;">
+    <div style="font-weight: bold; color: #d9534f; margin-bottom: 8px; border-bottom: 1px dashed #d9534f; padding-bottom: 4px;">ADVANCED IMAGING SAFETY DETAILS</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+      <div><b>Contrast:</b> <span id="printImgContrast"></span></div>
+      <div><b>S. Creatinine:</b> <span id="printImgCreatinine"></span> <span id="printImgCreatinineDate" style="color: #666; font-size: 12px;"></span></div>
+      <div><b>MRI Safety Cleared:</b> <span id="printImgMri"></span></div>
+      <div><b style="color: #c00;">Drug Allergies:</b> <span id="printImgAllergy" style="color: #c00; font-weight: bold;"></span></div>
+    </div>
+  </div>
+
+  <div class="rx-section-title" style="margin-top: 20px;">REQUESTED IMAGING & DIAGNOSTICS</div>
+  
+  <table class="lab-print-table">
+    <thead>
+      <tr>
+        <th style="width: 10%; text-align: center;">#</th>
+        <th>Modality / Region Requested</th>
+      </tr>
+    </thead>
+    <tbody id="imgPrintRows"></tbody>
+  </table>
+
+  <div class="rx-footer" style="margin-top: 80px;">
+    <div><i id="imgFooterName"></i></div>
+    <div class="sig-line">Ordering Doctor's Signature</div>
+  </div>
+</div>
+
+<!-- TEMPLATE 5: REFERRAL LETTER -->
+<div id="printReferralForm" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="refClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div id="refClinicSubtitle" style="font-size: 12px; color: #333;"></div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 12.5px;">
+      <b>Date:</b> <span id="refPrintDate"></span><br>
+      <b>Priority:</b> <span id="refPrintPriority" style="font-weight: bold; color: #008055;"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title">CLINICAL REFERRAL LETTER</div>
+
+  <div class="ref-letter-body">
+    <div><b>To:</b></div>
+    <div id="refPrintTo" style="font-size: 13.5px; font-weight: bold; margin-bottom: 8px;"></div>
+
+    <div style="margin-bottom: 8px;">Dear Doctor / Sir or Madam,</div>
+
+    <div style="text-indent: 28px; text-align: justify; margin-bottom: 10px;">
+      I am respectfully referring <b id="refPrintPatientName"></b> (<span id="refPrintPatientAgeSex"></span>)
+      for <b id="refPrintReason"></b> regarding <b id="refPrintDx" style="text-decoration: underline;"></b>.
+      I would be grateful for your expert opinion and further management.
+    </div>
+
+    <div style="font-weight: bold; text-decoration: underline; margin-bottom: 4px; font-size: 12px;">
+      CLINICAL SUMMARY:
+    </div>
+
+    <div class="ref-data-block">
+      <b>Past Medical History (PMH):</b>
+      <div id="refPrintPmh" style="white-space: pre-wrap;"></div>
+    </div>
+
+    <div class="ref-data-block">
+      <b>Current Medications:</b>
+      <div id="refPrintCurrentMeds" style="white-space: pre-wrap;"></div>
+    </div>
+
+    <div class="ref-data-block" style="border-left-color: #c00;">
+      <b style="color: #c00;">Known Drug Allergies:</b>
+      <div id="refPrintAllergy" style="font-weight: bold; color: #c00; white-space: pre-wrap;"></div>
+    </div>
+
+    <div class="ref-data-block">
+      <b>Chief Complaint & History:</b>
+      <div id="refPrintCcHistory" style="white-space: pre-wrap;"></div>
+    </div>
+
+    <div class="ref-data-block">
+      <b>Vital Signs & Presentation:</b>
+      <div id="refPrintVitals"></div>
+    </div>
+
+    <div id="refExamBlock" class="ref-data-block" style="display: none;">
+      <b>Physical Examination:</b>
+      <div id="refPrintExam" style="white-space: pre-wrap;"></div>
+    </div>
+
+    <div id="refInvBlock" class="ref-data-block" style="display: none;">
+      <b>Investigations:</b>
+      <div id="refPrintInv" style="white-space: pre-wrap;"></div>
+    </div>
+
+    <div class="ref-data-block">
+      <b>Treatment Provided at Clinic:</b>
+      <div id="refPrintTreatment" style="white-space: pre-wrap;"></div>
+    </div>
+
+    <div id="refCustomBlock" class="ref-data-block" style="display: none; border-left-color: #0d5c75;">
+      <b style="color: #0d5c75;">Additional Clinical Notes / Remarks:</b>
+      <div id="refPrintCustomNotes" style="white-space: pre-wrap;"></div>
+    </div>
+  </div>
+
+  <div class="rx-footer">
+    <div>
+      Yours sincerely,<br><br>
+      <div id="refPrintDocBlock" style="display: none; font-size: 12px; line-height: 1.4;"></div>
+      <i id="refFooterName"></i>
+    </div>
+    <div class="sig-line">Referring Doctor's Signature</div>
+  </div>
+</div>
+<!-- TEMPLATE 6: MEDICAL CERTIFICATE -->
+<div id="printMcForm" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="mcClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div style="font-size: 13px; color: #555;">Official Medical Document</div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px;">
+      <b>Date:</b> <span id="mcPrintDate"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title">MEDICAL CERTIFICATE</div>
+
+  <div class="mc-certificate-body">
+    <div style="margin-bottom: 20px;"><b>TO WHOM IT MAY CONCERN,</b></div>
+
+    <div style="text-indent: 30px;">
+      This is to certify that <b><span id="mcPrintPatientName"></span></b> 
+      (Age/Gender: <b><span id="mcPrintAgeSex"></span></b>) 
+      was examined and treated at this clinic on <b><span id="mcPrintExamDate"></span></b>.
+    </div>
+
+    <div style="text-indent: 30px; margin-top: 15px;">
+      In my opinion, the patient is suffering from <b id="mcPrintCondition"></b> 
+      and is <b id="mcPrintFitness">unfit for duty / school</b> for a period of 
+      <b><span id="mcPrintDays"></span> day(s)</b>, from <b><span id="mcPrintStartDate"></span></b> 
+      to <b><span id="mcPrintEndDate"></span></b> (inclusive).
+    </div>
+
+    <div id="mcRemarksBlock" style="margin-top: 20px; display: none;">
+      <b>Remarks / Restrictions:</b> <span id="mcPrintRemarks"></span>
+    </div>
+  </div>
+
+  <div class="rx-footer" style="margin-top: 100px;">
+    <div>
+      <i id="mcFooterName"></i>
+    </div>
+    <div class="sig-line">Attending Physician's Signature</div>
+  </div>
+</div>
+
+<!-- TEMPLATE 7: FIT FOR DUTY / CLASS CERTIFICATE -->
+<div id="printFitForm" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="fitClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div style="font-size: 13px; color: #555;">Official Medical Clearance Document</div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px;">
+      <b>Date Issued:</b> <span id="fitPrintDate"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title" id="fitPrintCertType">MEDICAL FITNESS CERTIFICATE</div>
+
+  <div class="rx-patient-box" style="margin-top: 15px; grid-template-columns: 1fr 1fr;">
+    <div><b>Patient Name:</b> <span id="fitPrintPatientName"></span></div>
+    <div><b>Age / Gender:</b> <span id="fitPrintAgeSex"></span></div>
+  </div>
+
+  <div class="mc-certificate-body" style="margin-top: 20px; line-height: 1.8;">
+    <div style="margin-bottom: 12px;"><b>TO WHOM IT MAY CONCERN,</b></div>
+
+    <div style="text-indent: 30px; text-align: justify;">
+      This is to certify that I have clinically examined the above-named patient on 
+      <b><span id="fitPrintExamDate"></span></b> for medical fitness assessment.
+    </div>
+
+    <div style="margin-top: 18px; padding: 12px; border: 2px solid #008055; border-radius: 6px; background-color: #f0fdf4; font-size: 15px;">
+      <b>Clinical Determination / Certification:</b><br>
+      The patient is hereby certified as <b id="fitPrintStatus" style="font-size: 16px; text-decoration: underline;">FIT</b>.
+    </div>
+
+    <div style="margin-top: 15px; font-size: 13px;">
+      <b>Vital Signs at Examination:</b> <span id="fitPrintVitals"></span>
+    </div>
+
+    <div style="margin-top: 8px; font-size: 13px;">
+      <b>Physical & Health Findings:</b> <span id="fitPrintExam"></span>
+    </div>
+
+    <div id="fitPrintRestrictionsBlock" style="margin-top: 15px; display: none; padding: 10px; border-left: 3px solid #d35400; background: #fffdfa;">
+      <b style="color: #d35400;">Specific Accommodations / Limitations:</b>
+      <div id="fitPrintRestrictions" style="white-space: pre-wrap; font-size: 13px;"></div>
+    </div>
+
+    <div id="fitPrintNotesBlock" style="margin-top: 12px; display: none;">
+      <b>Clinical Remarks:</b> <span id="fitPrintDoctorNotes" style="font-size: 13px;"></span>
+    </div>
+  </div>
+
+  <div class="rx-footer" style="margin-top: 80px;">
+    <div><i id="fitFooterName"></i></div>
+    <div class="sig-line">Attending Physician's Signature</div>
+  </div>
+</div>
+
+<!-- TEMPLATE 8: DEATH CERTIFICATE (WHO STANDARD - STRICTLY NO CLINIC INFO) -->
+<div id="printDeathForm" class="print-page">
+  <div class="death-cert-container">
+    <div class="death-main-title">MEDICAL CERTIFICATE OF CAUSE OF DEATH</div>
+    <div class="death-sub-title">(Issued in accordance with the World Health Organization international standards)</div>
+
+    <div style="text-align: right; margin-bottom: 12px; font-size: 13px;">
+      <b>Date Issued:</b> <span id="deathPrintIssueDate"></span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-bottom: 8px;">
+      <div><b>Name of Deceased:</b> <span id="deathPrintName" class="death-fill-line"></span></div>
+      <div><b>Age / Sex:</b> <span id="deathPrintAgeSex" class="death-fill-line"></span></div>
+    </div>
+
+    <div style="margin-bottom: 8px;">
+      <b>Usual Residence:</b> <span id="deathPrintResidence" class="death-fill-line" style="width: 78%;"></span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 15px;">
+      <div><b>Date & Time of Death:</b> <span id="deathPrintDateTime" class="death-fill-line"></span></div>
+      <div><b>Place of Death:</b> <span id="deathPrintPlace" class="death-fill-line"></span></div>
+    </div>
+
+    <div style="font-weight: bold; margin-top: 12px; font-size: 13px; text-decoration: underline;">
+      CAUSE OF DEATH (WHO International Form):
+    </div>
+
+    <table class="death-cause-table">
+      <thead>
+        <tr style="background-color: #f5f5f5;">
+          <th style="border: 1px solid #000; padding: 6px; width: 75%; text-align: left;">Sequences & Pathological Conditions Leading Directly to Death</th>
+          <th style="border: 1px solid #000; padding: 6px; width: 25%; text-align: center;">Approximate Interval Between Onset and Death</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <b>Part I:</b><br>
+            <b>(a)</b> Immediate Cause: <span id="deathPrintCauseA" style="font-weight: bold;"></span><br>
+            <i style="font-size: 11px; color: #444; margin-left: 20px;">(due to or as a consequence of)</i><br>
+            <b>(b)</b> Antecedent Cause: <span id="deathPrintCauseB"></span><br>
+            <i style="font-size: 11px; color: #444; margin-left: 20px;">(due to or as a consequence of)</i><br>
+            <b>(c)</b> Underlying Primary Condition: <span id="deathPrintCauseC"></span>
+          </td>
+          <td style="text-align: center; vertical-align: middle; font-size: 12px; color: #666;">
+            (a) ___________<br><br>
+            (b) ___________<br><br>
+            (c) ___________
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <b>Part II: Other significant conditions contributing to death but not related to Part I:</b><br>
+            <div id="deathPrintPart2" style="margin-top: 4px; min-height: 25px; white-space: pre-wrap;"></div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="font-size: 12px; font-style: italic; line-height: 1.4; margin-top: 10px; text-align: justify;">
+      I hereby certify that the particulars and certified causes of death stated above are true and correct to the best of my knowledge and professional clinical judgment.
+    </div>
+
+    <div style="margin-top: 50px; display: flex; justify-content: space-between; align-items: flex-end;">
+      <div style="font-size: 13px; line-height: 1.8;">
+        <div><b>Medical Practitioner Name:</b> <span id="deathPrintDoctorName"></span></div>
+        <div><b>Medical Reg. (SAMA No.):</b> <span id="deathPrintSama"></span></div>
+      </div>
+      <div style="text-align: center;">
+        <div style="border-top: 1px dashed #000; width: 220px; padding-top: 4px; font-weight: bold; font-size: 13px;">
+          Physician's Signature & Seal
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TEMPLATE 9: PRINTABLE IN-CLINIC RAPID TEST RESULT SLIP -->
+<div id="printPocForm" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="pocClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div style="font-size: 13px; font-weight: bold; color: #008055; margin-top: 4px;">POINT-OF-CARE DIAGNOSTIC REPORT</div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px;">
+      <b>Date:</b> <span id="pocPrintDate"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title">RAPID TEST RESULTS</div>
+
+  <div class="rx-patient-box" style="margin-top: 15px; grid-template-columns: 1fr 1fr;">
+    <div><b>Patient Name:</b> <span id="pocPName"></span></div>
+    <div><b>Age / Gender:</b> <span id="pocPAgeSex"></span></div>
+  </div>
+
+  <div class="rx-section-title" style="margin-top: 20px;">INVESTIGATION & FINDINGS</div>
+
+  <table class="lab-print-table" style="margin-top: 12px;">
+    <thead>
+      <tr>
+        <th style="width: 10%; text-align: center;">#</th>
+        <th style="width: 55%;">Test Name</th>
+        <th style="width: 35%;">Result</th>
+      </tr>
+    </thead>
+    <tbody id="pocPrintRows"></tbody>
+  </table>
+
+  <div style="margin-top: 30px; font-size: 11px; color: #555; border-top: 1px dashed #ccc; padding-top: 10px; line-height: 1.5;">
+    <b>Disclaimer:</b> Point-of-Care Rapid Tests serve as qualitative screening assays. Clinical correlation and confirmatory laboratory testing are recommended where clinically indicated.
+  </div>
+
+  <div class="rx-footer" style="margin-top: 60px;">
+    <div><i id="pocFooterName"></i></div>
+    <div class="sig-line">Attending Doctor / Examiner</div>
+  </div>
+</div>
+
+<!-- TEMPLATE 10: PRINTABLE VACCINATION SCHEDULE SLIP -->
+<div id="printVaccineForm" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="vaxClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div id="vaxClinicSubtitle" style="font-size: 12px; color: #333;"></div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px;">
+      <b>Issued Date:</b> <span id="vaxPrintIssuedDate"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title">VACCINATION & IMMUNIZATION SCHEDULE</div>
+
+  <div class="rx-patient-box" style="margin-top: 15px; grid-template-columns: 1fr 1fr;">
+    <div><b>Patient Name:</b> <span id="vaxPName"></span></div>
+    <div><b>Age / Gender:</b> <span id="vaxPAgeSex"></span></div>
+  </div>
+
+  <div style="margin-top: 12px; font-size: 14px;">
+    <b>Vaccine / Protocol Name:</b> <span id="vaxPrintProtocolTitle" style="font-weight: bold; color: #008055;"></span>
+  </div>
+
+  <table class="vaccine-print-table">
+    <thead>
+      <tr>
+        <th style="width: 8%; text-align: center;">Dose</th>
+        <th style="width: 35%;">Target Scheduled Date</th>
+        <th style="width: 57%;">Doctor's Handwritten Notes / Batch No. / Injection Site</th>
+      </tr>
+    </thead>
+    <tbody id="vaxPrintRows"></tbody>
+  </table>
+
+  <div style="margin-top: 25px; font-size: 11px; color: #555; font-style: italic;">
+    * Please bring this vaccination card on your scheduled appointment dates.
+  </div>
+
+  <div class="rx-footer" style="margin-top: 60px;">
+    <div><i id="vaxFooterName"></i></div>
+    <div class="sig-line">Attending Physician / Examiner</div>
+  </div>
+</div>
+
+<!-- TEMPLATE 11: PRINTABLE BP MONITORING CHART (DATE DRIVEN) -->
+<div id="printBpChart" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="bpClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div id="bpClinicSubtitle" style="font-size: 12px; color: #333;"></div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px;">
+      <b>Issued:</b> <span id="bpPrintDate"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title" style="margin: 10px 0 5px 0;">BLOOD PRESSURE MONITORING CHART (သွေးပေါင်ချိန် မှတ်တမ်းဇယား)</div>
+
+  <div class="rx-patient-box" style="margin-top: 8px; margin-bottom: 8px; grid-template-columns: 1fr 1fr 1.2fr;">
+    <div><b>Name:</b> <span id="bpPrintName"></span></div>
+    <div><b>Age / Sex:</b> <span id="bpPrintAgeSex"></span></div>
+    <div><b>Target BP:</b> <span id="bpPrintTarget" style="font-weight: bold; color: #c0392b;"></span></div>
+  </div>
+
+  <div class="chart-instructions">
+    <b>လမ်းညွှန်ချက် (Instructions):</b><br>
+    • သွေးပေါင်မချိန်မီ (၅) မိနစ်ခန့် ငြိမ်သက်စွာ အနားယူပါ။ မချိန်မီ နာရီဝက်အတွင်း လက်ဖက်ရည်၊ ကော်ဖီ၊ ဆေးလိပ်နှင့် လှုပ်ရှားပင်ပန်းမှုများ ရှောင်ကြဉ်ပါ။<br>
+    • <i>(Rest for 5 mins before checking. Avoid tea, coffee, smoking, or physical exertion for 30 mins prior.)</i>
+  </div>
+
+  <table class="chart-print-table">
+    <thead>
+      <tr>
+        <th rowspan="2" style="width: 12%;">Date<br>ရက်စွဲ</th>
+        <th colspan="2" style="width: 31%;">Morning (နံနက်ပိုင်း - အစာမစားမီ)</th>
+        <th colspan="2" style="width: 31%;">Evening/Night (ညနေ / ညပိုင်း)</th>
+        <th rowspan="2" style="width: 26%;">Remarks / Symptoms<br>မှတ်ချက် / ခံစားရသော လက္ခဏာ</th>
+      </tr>
+      <tr>
+        <th style="width: 18%;">BP (သွေးပေါင်)</th>
+        <th style="width: 13%;">PR (ခုန်နှုန်း)</th>
+        <th style="width: 18%;">BP (သွေးပေါင်)</th>
+        <th style="width: 13%;">PR (ခုန်နှုန်း)</th>
+      </tr>
+    </thead>
+    <tbody id="bpPrintRows"></tbody>
+  </table>
+
+  <div class="rx-footer" style="margin-top: 25px;">
+    <div><i>* Please bring this log sheet on every clinic follow-up appointment.</i></div>
+    <div class="sig-line">Doctor's Signature</div>
+  </div>
+</div>
+
+<!-- TEMPLATE 12: PRINTABLE SUGAR MONITORING (DATE DRIVEN) -->
+<div id="printSugarChart" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="sugarClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div id="sugarClinicSubtitle" style="font-size: 12px; color: #333;"></div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px;">
+      <b>Issued:</b> <span id="sugarPrintDate"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title" style="margin: 10px 0 5px 0;">BLOOD GLUCOSE (SUGAR) MONITORING CHART (သွေးတွင်းသကြားဓာတ် မှတ်တမ်း)</div>
+
+  <div class="rx-patient-box" style="margin-top: 8px; margin-bottom: 8px; grid-template-columns: 1.2fr 1fr 2fr;">
+    <div><b>Name:</b> <span id="sugarPrintName"></span></div>
+    <div><b>Age / Sex:</b> <span id="sugarPrintAgeSex"></span></div>
+    <div><b>Targets:</b> Fasting: <b id="sugarPrintFasting"></b> | 2hr Post-Meal: <b id="sugarPrintPp"></b></div>
+  </div>
+
+  <div class="chart-instructions" style="background: #fffdf5; border-color: #e67e22;">
+    <b style="color: #c0392b;">⚠️ သတိပြုရန် (Hypoglycemia Warning):</b> ချွေးစေးထွက်ခြင်း၊ တုန်ယင်ခြင်း၊ ရင်တုန်ခြင်း၊ အလွန်အမင်း မူးဝေခြင်း (သကြားဓာတ်ကျသည့်လက္ခဏာ) ဖြစ်ပါက ချက်ချင်း သွေးစစ်ပြီး အချိုရည် သို့မဟုတ် သကြား/အချိုပါသောမုန့် ချက်ချင်း စားသုံးပါ။<br>
+    • <i>(If experiencing cold sweats, shakiness, dizziness, or palpitations, check glucose immediately and take fast-acting sugar.)</i>
+  </div>
+
+  <table class="chart-print-table">
+    <thead>
+      <tr>
+        <th rowspan="2" style="width: 11%;">Date<br>ရက်စွဲ</th>
+        <th colspan="2" style="width: 27%;">Breakfast (နံနက်စာ)</th>
+        <th colspan="2" style="width: 27%;">Lunch (နေ့လည်စာ)</th>
+        <th colspan="2" style="width: 27%;">Dinner / Bedtime (ညစာ/အိပ်ရာဝင်)</th>
+        <th rowspan="2" style="width: 8%;">Notes<br>မှတ်ချက်</th>
+      </tr>
+      <tr>
+        <th style="width: 13.5%;">Fasting<br>အစာမစားမီ</th>
+        <th style="width: 13.5%;">2hr Post<br>စားပြီး ၂ နာရီ</th>
+        <th style="width: 13.5%;">Pre-Lunch<br>အစာမစားမီ</th>
+        <th style="width: 13.5%;">2hr Post<br>စားပြီး ၂ နာရီ</th>
+        <th style="width: 13.5%;">Pre-Dinner<br>ညစာမစားမီ</th>
+        <th style="width: 13.5%;">Bedtime<br>အိပ်ရာဝင်</th>
+      </tr>
+    </thead>
+    <tbody id="sugarPrintRows"></tbody>
+  </table>
+
+  <div class="rx-footer" style="margin-top: 25px;">
+    <div><i>* Please bring this glucose log sheet on every clinic follow-up appointment.</i></div>
+    <div class="sig-line">Doctor's Signature</div>
+  </div>
+</div>
+<!-- MODAL: ADD LAB / INVESTIGATION TO BILL -->
+<div id="labBillingModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 820px;">
+    <div class="modal-header">
+      <h3 style="color:#0284c7;">🧪 Investigations — Add to Bill</h3>
+      <button class="close-modal-btn" onclick="closeLabBillingModal()">&times;</button>
+    </div>
+
+    <p style="font-size: 12px; color: #64748b; margin-top: 0; margin-bottom: 10px;">
+      Tap tests to add/remove them from <b>Investigations</b> and the visit bill. (Editing results in the Investigations box later won't be overwritten.)
+    </p>
+
+    <input type="text" id="labBillingSearchInput" placeholder="🔍 Search tests by name or category..." style="margin-top: 0; margin-bottom: 10px; padding: 7px 9px; font-size: 12.5px;" oninput="renderLabBillingList()">
+    <div id="labBillingPickerList" class="lab-grid" style="max-height: 330px; overflow-y: auto; margin-bottom: 12px; gap: 8px; padding-right: 4px;"></div>
+
+    <div style="border-top: 1px dashed #cbd5e1; padding-top: 10px;">
+      <div style="font-size: 12px; font-weight: bold; color: #334155; margin-bottom: 6px;">+ Add New Test (saves permanently to Settings):</div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+        <input type="text" id="newLabCat" placeholder="Category" style="flex: 1; min-width: 95px; margin: 0; padding: 6px; font-size: 12px;">
+        <input type="text" id="newLabName" placeholder="Test Name" style="flex: 2; min-width: 145px; margin: 0; padding: 6px; font-size: 12px;">
+        <input type="number" id="newLabPrice" placeholder="Price (Ks)" style="flex: 1; min-width: 80px; margin: 0; padding: 6px; font-size: 12px;">
+        <input type="number" id="newLabClinic" placeholder="Clinic (Ks)" style="flex: 1; min-width: 80px; margin: 0; padding: 6px; font-size: 12px;">
+        <button type="button" class="action-btn" style="background: #0284c7; width: auto; flex: none; padding: 6px 12px; font-size: 12px;" onclick="addNewLabFromModal()">Save & Add</button>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 14px;">
+      <button type="button" class="action-btn" style="background: #0d9488; width: auto; flex: none; padding: 8px 14px; font-size: 12.5px;" onclick="closeLabBillingModal(); printLabFormDirect();">🧪 Print Lab Form</button>
+      <button type="button" class="action-btn" style="background: #008055; width: auto; flex: none; padding: 8px 18px; font-size: 12.5px;" onclick="closeLabBillingModal()">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: SELECT PROCEDURE (OPTION C - FULL SEARCHABLE CATALOG) -->
+<div id="procedureSelectModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 760px;">
+    <div class="modal-header">
+      <h3 style="color:#008055;">🩺 Select Procedures &amp; Services</h3>
+      <button class="close-modal-btn" onclick="closeProcedureSelectModal()">&times;</button>
+    </div>
+
+    <p style="font-size: 12px; color: #64748b; margin-top: 0; margin-bottom: 10px;">
+      Tap any item to add or remove it from this visit and its matching clinical notes box.
+    </p>
+
+    <input type="text" id="procedureModalSearchInput" placeholder="🔍 Search procedures by name or category..." style="margin-top: 0; margin-bottom: 10px; padding: 7px 9px; font-size: 12.5px;" oninput="renderProcedureSelectList()">
+    <div id="procedurePickerList" class="lab-grid" style="max-height: 340px; overflow-y: auto; margin-bottom: 12px; gap: 8px; padding-right: 4px;"></div>
+
+    <div style="text-align: right; margin-top: 10px;">
+      <button type="button" class="action-btn" style="background: #008055; width: auto; flex: none; padding: 8px 18px; font-size: 12.5px;" onclick="closeProcedureSelectModal()">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: SELECT INJECTION -->
+<div id="injectionSelectModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 520px;">
+    <div class="modal-header">
+      <h3 style="color:#0284c7;">💉 Select Injection</h3>
+      <button class="close-modal-btn" onclick="closeInjectionSelectModal()">&times;</button>
+    </div>
+
+    <p style="font-size: 12px; color: #64748b; margin-top: 0; margin-bottom: 10px;">
+      Tap an injection to add it to this visit. Tap again to increase quantity (×2, ×3...).
+    </p>
+
+    <input type="text" id="injectionSearchInput" placeholder="🔍 Search injections..." style="margin-top: 0; margin-bottom: 10px; padding: 7px 9px; font-size: 12.5px;" oninput="renderInjectionSelectList()">
+    <div id="injectionPickerList" style="max-height: 260px; overflow-y: auto; margin-bottom: 12px;"></div>
+
+    <div style="border-top: 1px dashed #cbd5e1; padding-top: 10px;">
+      <div style="font-size: 12px; font-weight: bold; color: #334155; margin-bottom: 6px;">Other Injection (not in list):</div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+        <input type="text" id="injCustomName" placeholder="e.g. IV Ceftriaxone 1g" style="flex: 2; min-width: 150px; margin: 0; padding: 6px; font-size: 12px;">
+        <input type="number" id="injCustomPrice" placeholder="Price (Ks)" style="flex: 1; min-width: 80px; margin: 0; padding: 6px; font-size: 12px;">
+        <input type="number" id="injCustomClinic" placeholder="Clinic (Ks)" style="flex: 1; min-width: 80px; margin: 0; padding: 6px; font-size: 12px;">
+        <button type="button" class="action-btn" style="background: #0284c7; width: auto; flex: none; padding: 6px 10px; font-size: 12px;" onclick="addCustomInjectionItem()">Add</button>
+      </div>
+    </div>
+
+    <div style="text-align: right; margin-top: 14px;">
+      <button type="button" class="action-btn" style="background: #008055; width: auto; flex: none; padding: 8px 18px; font-size: 12.5px;" onclick="closeInjectionSelectModal()">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ADD EXTRA ITEMS BEFORE PRINTING RECEIPT -->
+<div id="receiptExtraModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 560px;">
+    <div class="modal-header">
+      <h3>🧾 Receipt — Add Other Items?</h3>
+      <button class="close-modal-btn" onclick="closeReceiptExtraModal()">&times;</button>
+    </div>
+
+    <p style="font-size: 12.5px; color: #475569; margin-top: 0; margin-bottom: 10px;">
+      Add medication fees or any other charges before printing this receipt, or click <b>Print Receipt Now</b> to continue.
+    </p>
+
+    <div style="display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; align-items: center;">
+      <input type="text" id="recExtraName" placeholder="Item (e.g. Medication Fees)" style="flex: 2; min-width: 160px; margin: 0; padding: 7px; font-size: 12.5px;">
+      <input type="number" id="recExtraPrice" placeholder="Price (Ks)" style="flex: 1; min-width: 90px; margin: 0; padding: 7px; font-size: 12.5px;">
+      <input type="number" id="recExtraQty" value="1" min="1" placeholder="Qty" style="width: 56px; margin: 0; padding: 7px; font-size: 12.5px;">
+      <button type="button" class="action-btn" style="background: #008055; width: auto; flex: none; padding: 7px 12px; font-size: 12px;" onclick="addExtraReceiptItem()">➕ Add</button>
+    </div>
+
+    <div id="recExtraPreviewList" style="max-height: 220px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; background: #f8fafc;"></div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 8px; border-top: 2px solid #cbd5e1;">
+      <span style="font-size: 15px; font-weight: bold; color: #008055;">Total: <span id="recExtraTotalDisplay">0</span> Ks</span>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="action-btn" style="background: #64748b; width: auto; flex: none; padding: 8px 14px; font-size: 12.5px;" onclick="closeReceiptExtraModal()">Cancel</button>
+        <button type="button" class="action-btn" style="background: #0d5c75; width: auto; flex: none; padding: 8px 16px; font-size: 12.5px;" onclick="confirmPrintReceipt()">🖨️ Print Receipt Now</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TEMPLATE 13: PRINTABLE RECEIPT -->
+<div id="printReceipt" class="print-page">
+  <div class="rx-header">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <img alt="Clinic Logo" class="clinic-logo-img" style="display: none;">
+      <div>
+        <div id="recClinicTitle" style="font-size: 20px; font-weight: bold; color: #008055;"></div>
+        <div id="recClinicSubtitle" style="font-size: 12px; color: #333;"></div>
+      </div>
+    </div>
+    <div style="text-align: right; font-size: 13px;">
+      <b>Date:</b> <span id="recPrintDate"></span><br>
+      <b>Visit ID:</b> <span id="recPrintApptId"></span>
+    </div>
+  </div>
+
+  <div class="mc-cert-title">RECEIPT / PAYMENT VOUCHER</div>
+
+  <div class="rx-patient-box" style="grid-template-columns: 1fr 1fr;">
+    <div><b>Patient Name:</b> <span id="recPName"></span></div>
+    <div><b>Age / Gender:</b> <span id="recPAgeSex"></span></div>
+  </div>
+
+  <table class="rx-table">
+    <thead>
+      <tr>
+        <th style="width: 8%; text-align: center;">#</th>
+        <th>Description / Service</th>
+        <th style="width: 10%; text-align: center;">Qty</th>
+        <th style="width: 18%; text-align: right;">Unit Price</th>
+        <th style="width: 18%; text-align: right;">Amount</th>
+      </tr>
+    </thead>
+    <tbody id="recPrintRows"></tbody>
+    <tfoot>
+      <tr>
+        <td colspan="4" style="text-align: right; font-weight: bold; font-size: 15px;">TOTAL</td>
+        <td style="text-align: right; font-weight: bold; font-size: 15px;"><span id="recPrintTotal"></span> Ks</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="rx-footer" style="margin-top: 60px;">
+    <div><i id="recFooterName"></i></div>
+    <div class="sig-line">Received By / Signature</div>
+  </div>
+</div>
+
+<!-- GEMINI INTEGRATION MODULE -->
+<script type="module">
+  import { GoogleGenAI } from "https://esm.run/@google/genai";
+
+  window.getGeminiKey = function() {
+    let key = localStorage.getItem('floca_gemini_key');
+    if (!key) {
+      key = prompt("Please enter your Google Gemini API Key:\n(It will be saved locally in browser storage)");
+      if (key) {
+        localStorage.setItem('floca_gemini_key', key.trim());
+      }
+    }
+    return key;
+  };
+
+  window.promptForGeminiKey = function() {
+    const currentKey = localStorage.getItem('floca_gemini_key') || '';
+    const newKey = prompt("Enter new Google Gemini API Key:", currentKey);
+    if (newKey !== null) {
+      localStorage.setItem('floca_gemini_key', newKey.trim());
+      alert("Gemini API Key updated successfully!");
+    }
+  };
+
+  window.runOnDemandSafetyAudit = async function() {
+    const apiKey = window.getGeminiKey();
+    if (!apiKey) return alert("Gemini API Key is required to run the audit.");
+
+    const outputBox = document.getElementById('geminiAuditOutput');
+    outputBox.style.display = 'block';
+    outputBox.style.borderColor = '#cbd5e1';
+    outputBox.innerHTML = '⏳ <i>Auditing PMH, Allergies, Vitals, and Prescriptions for gross safety risks...</i>';
+
+    const pAge = document.getElementById('pAge')?.value || 'N/A';
+    const pSex = document.getElementById('pSex')?.value || 'N/A';
+    const pPmh = document.getElementById('pPmh')?.value || 'None reported';
+    const pAllergy = document.getElementById('pAllergy')?.value || 'NKDA';
+    const pCurrentMeds = document.getElementById('pCurrentMeds')?.value || 'None';
+
+    const aCc = document.getElementById('aCc')?.value || 'N/A';
+    const aBp = document.getElementById('aBp')?.value || 'N/A';
+    const aPr = document.getElementById('aPr')?.value || 'N/A';
+    const aSpo2 = document.getElementById('aSpo2')?.value || 'N/A';
+    const aDiag = document.getElementById('aDiag')?.value || 'Unspecified';
+    const aTreatments = document.getElementById('aTreatments')?.value || 'None prescribed';
+
+    if (aCc === 'N/A' && aTreatments === 'None prescribed') {
+      outputBox.innerHTML = '⚠️ <i>Please enter at least a Chief Complaint or Prescribed Treatment before auditing.</i>';
+      return;
+    }
+
+    const auditPrompt = `
+You are a peer clinical safety auditor assisting an outpatient general practitioner.
+Scan the following patient case for GROSS ERRORS, CRITICAL DRUG INTERACTIONS, ALLERGY CONTRAINDICATIONS, and VITAL SIGN ALARM FLAGS.
+Act ONLY as an auditor/assistant highlighting risks. Do NOT dictate diagnosis or replace the doctor's judgment.
+
+[PATIENT BACKGROUND]
+- Age/Sex: ${pAge} / ${pSex}
+- Past Medical History (PMH): ${pPmh}
+- Known Drug Allergies: ${pAllergy}
+- Home/Current Medications: ${pCurrentMeds}
+
+[PRESENTING VISIT]
+- Chief Complaint: ${aCc}
+- Vitals: BP ${aBp} mmHg | PR ${aPr} bpm | SpO2 ${aSpo2}%
+- Working Diagnosis: ${aDiag}
+- Prescribed Treatments: ${aTreatments}
+
+FORMAT INSTRUCTIONS:
+- If no gross safety issues exist, reply with: "✅ No Gross Safety Conflicts or Severe Drug Interactions Detected."
+- If issues exist, use bullet points with clear bold headers:
+  • 🚨 **ALLERGY / CROSS-REACTIVITY WARNING**
+  • ⚡ **SEVERE DRUG INTERACTION** (Home Meds vs New Prescriptions)
+  • ⚠️ **CONTRAINDICATION / VITAL RED FLAG**
+Keep output bulleted, concise, and direct.
+`;
+
+    try {
+      const ai = new GoogleGenAI({ apiKey: apiKey });
+      const response = await ai.models.generateContent({
+        model: "gemini-3.6-flash",
+        contents: auditPrompt,
+      });
+
+      const responseText = response.text || "No response received.";
+      
+      if (responseText.includes("🚨") || responseText.includes("⚡") || responseText.includes("⚠️")) {
+        outputBox.style.borderColor = "#d9534f";
+      } else {
+        outputBox.style.borderColor = "#28a745";
+      }
+
+      outputBox.innerHTML = responseText;
+    } catch (err) {
+      console.error("Gemini Audit Error:", err);
+      outputBox.style.borderColor = "#d9534f";
+      outputBox.innerHTML = `<span style="color: #c00;"><b>❌ Audit Failed:</b> ${err.message || 'Network error'}. Check your internet connection or API Key.</span>`;
+    }
+  };
+</script>
+
+</body>
+</html>
