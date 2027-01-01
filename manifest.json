@@ -1,8 +1,9 @@
 {
+  "id": "./index.html",
   "name": "MD Clinic Medical Record System",
   "short_name": "MD Clinic",
   "start_url": "./index.html",
-  "scope": "./",
+  "scope": "./index.html",
   "display": "standalone",
   "background_color": "#f4f6f8",
   "theme_color": "#008055",
