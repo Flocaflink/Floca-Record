@@ -1,8 +1,9 @@
 {
+  "id": "./mobile.html",
   "name": "MD Clinic Mobile",
-  "short_name": "MD Clinic",
+  "short_name": "MD Clinic Mobile",
   "start_url": "./mobile.html",
-  "scope": "./",
+  "scope": "./mobile.html",
   "display": "standalone",
   "background_color": "#f1f5f9",
   "theme_color": "#008055",
