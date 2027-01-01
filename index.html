@@ -1017,6 +1017,13 @@ input[type=number] {
               </div>
             </div>
             <div>
+              <label style="margin-top:0; font-size:12px;">🔒 Home Visit Doctor Fees (Auto when toggled):</label>
+              <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
+                <input type="number" id="cfgHomeVisitDoctorFee" placeholder="Price (Ks)" style="margin:0;">
+                <button type="button" class="action-btn" style="background:#0284c7; width:auto; flex:none; padding:7px 10px; font-size:12px;" onclick="saveFeeSystemSettings(true)">Save</button>
+              </div>
+            </div>
+            <div>
               <label style="margin-top:0; font-size:12px;">🔒 Lab service (Auto when labs billed, hidden):</label>
               <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
                 <input type="number" id="cfgLabServiceFee" placeholder="Total (Ks)" style="margin:0;">
@@ -2379,6 +2386,27 @@ input[type=number] {
     <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 14px;">
       <button type="button" class="action-btn" style="background: #0d9488; width: auto; flex: none; padding: 8px 14px; font-size: 12.5px;" onclick="closeLabBillingModal(); printLabFormDirect();">🧪 Print Lab Form</button>
       <button type="button" class="action-btn" style="background: #008055; width: auto; flex: none; padding: 8px 18px; font-size: 12.5px;" onclick="closeLabBillingModal()">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: SELECT PROCEDURE (OPTION C - FULL SEARCHABLE CATALOG) -->
+<div id="procedureSelectModal" class="modal-overlay">
+  <div class="modal-card" style="max-width: 760px;">
+    <div class="modal-header">
+      <h3 style="color:#008055;">🩺 Select Procedures &amp; Services</h3>
+      <button class="close-modal-btn" onclick="closeProcedureSelectModal()">&times;</button>
+    </div>
+
+    <p style="font-size: 12px; color: #64748b; margin-top: 0; margin-bottom: 10px;">
+      Tap any item to add or remove it from this visit and its matching clinical notes box.
+    </p>
+
+    <input type="text" id="procedureModalSearchInput" placeholder="🔍 Search procedures by name or category..." style="margin-top: 0; margin-bottom: 10px; padding: 7px 9px; font-size: 12.5px;" oninput="renderProcedureSelectList()">
+    <div id="procedurePickerList" class="lab-grid" style="max-height: 340px; overflow-y: auto; margin-bottom: 12px; gap: 8px; padding-right: 4px;"></div>
+
+    <div style="text-align: right; margin-top: 10px;">
+      <button type="button" class="action-btn" style="background: #008055; width: auto; flex: none; padding: 8px 18px; font-size: 12.5px;" onclick="closeProcedureSelectModal()">Done</button>
     </div>
   </div>
 </div>
