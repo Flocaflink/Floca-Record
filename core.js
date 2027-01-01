@@ -75,8 +75,9 @@
   // SYSTEM FEE SETTINGS & DEFAULT PROCEDURE CATALOG
   let FEE_SETTINGS = {
     serviceCharge: 2000,
-    homeVisitCharge: 15000,
+    homeVisitCharge: 25000,
     doctorFee: 10000,
+    homeVisitDoctorFee: 15000,
     labServiceFee: 0,
     labServiceClinic: 0,
     showOnPrescription: false
@@ -99,6 +100,7 @@
   let currentServiceCharge = FEE_SETTINGS.serviceCharge;
   let currentHomeVisitCharge = FEE_SETTINGS.homeVisitCharge;
   let currentDoctorFee = FEE_SETTINGS.doctorFee;
+  let currentHomeVisitDoctorFee = FEE_SETTINGS.homeVisitDoctorFee;
   let currentLabServiceFee = FEE_SETTINGS.labServiceFee;
   let currentLabServiceClinic = FEE_SETTINGS.labServiceClinic;
 
@@ -166,7 +168,9 @@
   function getVisitFeeTotals() {
     const baseLabel = currentIsHomeVisit ? 'Home Visit Charge' : 'Service Charge';
     const svc = currentIsHomeVisit ? (Number(currentHomeVisitCharge) || 0) : (Number(currentServiceCharge) || 0);
-    const docBase = Number(currentDoctorFee) || 0;
+    const docBase = currentIsHomeVisit
+      ? (Number(currentHomeVisitDoctorFee) || 0)
+      : (Number(currentDoctorFee) || 0);
     const docCharged = currentDoctorFoc ? 0 : docBase;
     const procTotal = currentApptFees.reduce((sum, f) => sum + (Number(f.price) || 0) * (Number(f.qty) || 1), 0);
     const procClinicTotal = currentApptFees.reduce((sum, f) => sum + (Number(f.clinic) || 0) * (Number(f.qty) || 1), 0);
@@ -204,10 +208,20 @@
     }
 
     const procQuery = (document.getElementById('procedureSearchInput')?.value || '').toLowerCase().trim();
-    const procChips = GLOBAL_FEE_CATALOG.map((item, idx) => {
-      if (procQuery && !String(item.name || '').toLowerCase().includes(procQuery) && !String(item.category || '').toLowerCase().includes(procQuery)) {
-        return '';
-      }
+    const MAX_FAVORITE_CHIPS = 5;
+    let visibleIndices = [];
+    if (procQuery) {
+      GLOBAL_FEE_CATALOG.forEach((item, idx) => {
+        if (String(item.name || '').toLowerCase().includes(procQuery) || String(item.category || '').toLowerCase().includes(procQuery)) {
+          visibleIndices.push(idx);
+        }
+      });
+    } else {
+      visibleIndices = GLOBAL_FEE_CATALOG.slice(0, MAX_FAVORITE_CHIPS).map((_, idx) => idx);
+    }
+
+    const procChips = visibleIndices.map(idx => {
+      const item = GLOBAL_FEE_CATALOG[idx];
       const isSelected = currentApptFees.some(f => f.name === item.name && Number(f.price) === Number(item.price));
       return `
         <button type="button" class="fee-chip-btn ${isSelected ? 'selected' : ''}" onclick="toggleFeeCatalogItem(${idx})">
@@ -222,8 +236,18 @@
         💉 Injection...
       </button>
     `;
-    // Injection button placed top-leftmost
-    chipsBox.innerHTML = injBtn + (procChips || (procQuery ? '<span style="font-size:11.5px; color:#888; padding:6px 4px;">No matching procedures.</span>' : ''));
+    const moreCount = GLOBAL_FEE_CATALOG.length;
+    const moreBtn = (!procQuery && moreCount > MAX_FAVORITE_CHIPS) ? `
+      <button type="button" class="fee-chip-btn" style="border-color:#475569; color:#334155; background:#f1f5f9;" onclick="openProcedureSelectModal()">
+        ➕ More (${moreCount - MAX_FAVORITE_CHIPS})...
+      </button>
+    ` : `
+      <button type="button" class="fee-chip-btn" style="border-color:#475569; color:#334155; background:#f1f5f9;" onclick="openProcedureSelectModal()">
+        📋 All (${moreCount})
+      </button>
+    `;
+    // Injection button placed top-leftmost, then top favorites, then More modal button
+    chipsBox.innerHTML = injBtn + (procChips || (procQuery ? '<span style="font-size:11.5px; color:#888; padding:6px 4px;">No matching procedures.</span>' : '')) + moreBtn;
 
     // Service Charge is intentionally hidden here. Only show selected procedures/items.
     if (currentApptFees.length === 0) {
@@ -339,6 +363,7 @@
     const svcEl = document.getElementById('cfgServiceCharge');
     const hvEl = document.getElementById('cfgHomeVisitCharge');
     const docEl = document.getElementById('cfgDoctorFee');
+    const hvDocEl = document.getElementById('cfgHomeVisitDoctorFee');
     const labSvcEl = document.getElementById('cfgLabServiceFee');
     const labSvcClinicEl = document.getElementById('cfgLabServiceClinic');
     const showEl = document.getElementById('cfgShowFeeOnRx');
@@ -346,9 +371,10 @@
     const svcVal = svcEl ? parseFloat(svcEl.value) : FEE_SETTINGS.serviceCharge;
     const hvVal = hvEl ? parseFloat(hvEl.value) : FEE_SETTINGS.homeVisitCharge;
     const docVal = docEl ? parseFloat(docEl.value) : FEE_SETTINGS.doctorFee;
+    const hvDocVal = hvDocEl ? parseFloat(hvDocEl.value) : FEE_SETTINGS.homeVisitDoctorFee;
     const labSvcVal = labSvcEl ? parseFloat(labSvcEl.value) : FEE_SETTINGS.labServiceFee;
     const labSvcClinicVal = labSvcClinicEl && labSvcClinicEl.value.trim() !== '' ? parseFloat(labSvcClinicEl.value) : 0;
-    if (isNaN(svcVal) || svcVal < 0 || isNaN(hvVal) || hvVal < 0 || isNaN(docVal) || docVal < 0 || isNaN(labSvcVal) || labSvcVal < 0) {
+    if (isNaN(svcVal) || svcVal < 0 || isNaN(hvVal) || hvVal < 0 || isNaN(docVal) || docVal < 0 || isNaN(hvDocVal) || hvDocVal < 0 || isNaN(labSvcVal) || labSvcVal < 0) {
       return alert("All system base fees must be valid non-negative numbers.");
     }
     if (isNaN(labSvcClinicVal) || labSvcClinicVal < 0 || labSvcClinicVal > labSvcVal) {
@@ -359,6 +385,7 @@
       serviceCharge: svcVal,
       homeVisitCharge: hvVal,
       doctorFee: docVal,
+      homeVisitDoctorFee: hvDocVal,
       labServiceFee: labSvcVal,
       labServiceClinic: labSvcClinicVal,
       showOnPrescription: !!(showEl && showEl.checked)
@@ -371,6 +398,7 @@
       currentServiceCharge = FEE_SETTINGS.serviceCharge;
       currentHomeVisitCharge = FEE_SETTINGS.homeVisitCharge;
       currentDoctorFee = FEE_SETTINGS.doctorFee;
+      currentHomeVisitDoctorFee = FEE_SETTINGS.homeVisitDoctorFee;
       currentLabServiceFee = FEE_SETTINGS.labServiceFee;
       currentLabServiceClinic = FEE_SETTINGS.labServiceClinic;
       renderFeeCalculatorUI();
@@ -379,7 +407,7 @@
     renderSettingsUI();
     if (showConfirm) {
       const labSvcDocVal = Math.max(0, FEE_SETTINGS.labServiceFee - FEE_SETTINGS.labServiceClinic);
-      alert(`✅ Base fees updated!\n• Service Charge: ${formatKs(FEE_SETTINGS.serviceCharge)} Ks\n• Home Visit Charge: ${formatKs(FEE_SETTINGS.homeVisitCharge)} Ks\n• Doctor Fees: ${formatKs(FEE_SETTINGS.doctorFee)} Ks\n• Lab service: ${formatKs(FEE_SETTINGS.labServiceFee)} Ks (Clinic: ${formatKs(FEE_SETTINGS.labServiceClinic)} | Doctor: ${formatKs(labSvcDocVal)})`);
+      alert(`✅ Base fees updated!\n• Service Charge: ${formatKs(FEE_SETTINGS.serviceCharge)} Ks\n• Home Visit Charge: ${formatKs(FEE_SETTINGS.homeVisitCharge)} Ks\n• Doctor Fees: ${formatKs(FEE_SETTINGS.doctorFee)} Ks\n• Home Visit Doctor Fees: ${formatKs(FEE_SETTINGS.homeVisitDoctorFee)} Ks\n• Lab service: ${formatKs(FEE_SETTINGS.labServiceFee)} Ks (Clinic: ${formatKs(FEE_SETTINGS.labServiceClinic)} | Doctor: ${formatKs(labSvcDocVal)})`);
     }
   }
 
@@ -445,6 +473,52 @@
     renderSettingsUI();
   }
 
+
+
+  // Procedure Picker Modal (Option C - Full Searchable Catalog)
+  function openProcedureSelectModal() {
+    const searchEl = document.getElementById('procedureModalSearchInput');
+    if (searchEl) searchEl.value = '';
+    renderProcedureSelectList();
+    const m = document.getElementById('procedureSelectModal');
+    if (m) m.style.display = 'flex';
+  }
+
+  function closeProcedureSelectModal() {
+    const m = document.getElementById('procedureSelectModal');
+    if (m) m.style.display = 'none';
+  }
+
+  function renderProcedureSelectList() {
+    const box = document.getElementById('procedurePickerList');
+    if (!box) return;
+    if (GLOBAL_FEE_CATALOG.length === 0) {
+      box.innerHTML = '<div style="font-size:12px; color:#64748b; padding:10px;">No procedures configured yet. Add them in Settings.</div>';
+      return;
+    }
+    const query = (document.getElementById('procedureModalSearchInput')?.value || '').toLowerCase().trim();
+    const html = GLOBAL_FEE_CATALOG.map((item, idx) => {
+      const name = String(item.name || '');
+      const cat = String(item.category || 'Procedure');
+      if (query && !name.toLowerCase().includes(query) && !cat.toLowerCase().includes(query)) return '';
+      const isSelected = currentApptFees.some(f => f.name === name && Number(f.price) === Number(item.price));
+      return `
+        <button type="button" class="fee-chip-btn ${isSelected ? 'selected' : ''}" style="display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; gap:4px; width:100%; padding:8px 10px; text-align:left; font-size:12px; line-height:1.3;" onclick="toggleProcedureModalItem(${idx})">
+          <span style="font-weight:bold;">${isSelected ? '✓ ' : ''}${name}</span>
+          <span style="display:flex; justify-content:space-between; width:100%; font-size:11px; opacity:${isSelected ? '0.92' : '0.78'}; font-weight:normal;">
+            <span>${cat}</span>
+            <b>${formatKs(item.price)} Ks</b>
+          </span>
+        </button>
+      `;
+    }).join('');
+    box.innerHTML = html || '<div style="font-size:12px; color:#64748b; padding:10px;">No matching procedures found.</div>';
+  }
+
+  function toggleProcedureModalItem(idx) {
+    toggleFeeCatalogItem(idx);
+    renderProcedureSelectList();
+  }
 
   // Injection Catalog Handlers (Settings)
   function editInjectionCatalogItem(idx) {
@@ -1122,6 +1196,7 @@
       currentServiceCharge = FEE_SETTINGS.serviceCharge;
       currentHomeVisitCharge = FEE_SETTINGS.homeVisitCharge;
       currentDoctorFee = FEE_SETTINGS.doctorFee;
+      currentHomeVisitDoctorFee = FEE_SETTINGS.homeVisitDoctorFee !== undefined ? FEE_SETTINGS.homeVisitDoctorFee : 15000;
       currentLabServiceFee = FEE_SETTINGS.labServiceFee !== undefined ? FEE_SETTINGS.labServiceFee : 0;
       currentLabServiceClinic = FEE_SETTINGS.labServiceClinic !== undefined ? FEE_SETTINGS.labServiceClinic : 0;
 
@@ -1294,7 +1369,10 @@
       const docFeeBadge = document.getElementById('todayDocFeeTotalBadge');
       const totalDocFees = filteredAppts.reduce((sum, a) => {
         if (a.doctorFoc) return sum;
-        const df = Number(a.doctorFee) > 0 ? Number(a.doctorFee) : (Number(FEE_SETTINGS.doctorFee) || 0);
+        const fallbackDocFee = a.isHomeVisit
+          ? (Number(FEE_SETTINGS.homeVisitDoctorFee) || 15000)
+          : (Number(FEE_SETTINGS.doctorFee) || 0);
+        const df = Number(a.doctorFee) > 0 ? Number(a.doctorFee) : fallbackDocFee;
         return sum + (isNaN(df) ? 0 : df);
       }, 0);
       if (docFeeBadge) docFeeBadge.innerText = `👨‍⚕️ Doctor Fees: ${formatKs(totalDocFees)} Ks`;
@@ -1837,6 +1915,7 @@
     currentServiceCharge = FEE_SETTINGS.serviceCharge;
     currentHomeVisitCharge = FEE_SETTINGS.homeVisitCharge;
     currentDoctorFee = FEE_SETTINGS.doctorFee;
+    currentHomeVisitDoctorFee = FEE_SETTINGS.homeVisitDoctorFee !== undefined ? FEE_SETTINGS.homeVisitDoctorFee : 15000;
     currentLabServiceFee = FEE_SETTINGS.labServiceFee !== undefined ? FEE_SETTINGS.labServiceFee : 0;
     currentLabServiceClinic = FEE_SETTINGS.labServiceClinic !== undefined ? FEE_SETTINGS.labServiceClinic : 0;
     renderFeeCalculatorUI();
@@ -2127,6 +2206,7 @@
         currentServiceCharge = FEE_SETTINGS.serviceCharge;
         currentHomeVisitCharge = FEE_SETTINGS.homeVisitCharge;
         currentDoctorFee = FEE_SETTINGS.doctorFee;
+        currentHomeVisitDoctorFee = FEE_SETTINGS.homeVisitDoctorFee !== undefined ? FEE_SETTINGS.homeVisitDoctorFee : 15000;
         currentLabServiceFee = FEE_SETTINGS.labServiceFee !== undefined ? FEE_SETTINGS.labServiceFee : 0;
         currentLabServiceClinic = FEE_SETTINGS.labServiceClinic !== undefined ? FEE_SETTINGS.labServiceClinic : 0;
       }
@@ -2648,7 +2728,9 @@ const nowMs = Date.now();
         isHomeVisit: !!currentIsHomeVisit,
         serviceCharge: Number(currentServiceCharge) || 0,
         homeVisitCharge: Number(currentHomeVisitCharge) || 0,
-        doctorFee: Number(currentDoctorFee) || 0,
+        doctorFee: currentIsHomeVisit
+          ? (Number(currentHomeVisitDoctorFee) || 0)
+          : (Number(currentDoctorFee) || 0),
         doctorFoc: !!currentDoctorFoc,
         feeItems: currentApptFees.map(f => ({ ...f })),
         labServiceFee: currentApptLabs.length > 0 ? (Number(currentLabServiceFee) || 0) : 0,
@@ -3019,7 +3101,8 @@ pushApptToSupabase(appt);
         currentIsHomeVisit = !!a.isHomeVisit;
         currentServiceCharge = Number(a.serviceCharge) > 0 ? Number(a.serviceCharge) : FEE_SETTINGS.serviceCharge;
         currentHomeVisitCharge = Number(a.homeVisitCharge) > 0 ? Number(a.homeVisitCharge) : FEE_SETTINGS.homeVisitCharge;
-        currentDoctorFee = Number(a.doctorFee) > 0 ? Number(a.doctorFee) : FEE_SETTINGS.doctorFee;
+        currentDoctorFee = !a.isHomeVisit && Number(a.doctorFee) > 0 ? Number(a.doctorFee) : FEE_SETTINGS.doctorFee;
+        currentHomeVisitDoctorFee = a.isHomeVisit && Number(a.doctorFee) > 0 ? Number(a.doctorFee) : (Number(FEE_SETTINGS.homeVisitDoctorFee) || 15000);
         currentLabServiceFee = Number(a.labServiceFee) > 0 ? Number(a.labServiceFee) : (Number(FEE_SETTINGS.labServiceFee) || 0);
         currentLabServiceClinic = Number(a.labServiceClinic) > 0 ? Number(a.labServiceClinic) : (Number(FEE_SETTINGS.labServiceClinic) || 0);
         renderFeeCalculatorUI();
@@ -3598,6 +3681,8 @@ const savedLogo = localStorage.getItem('floca_clinic_logo');
     if (hvInput) hvInput.value = FEE_SETTINGS.homeVisitCharge;
     const docInput = document.getElementById('cfgDoctorFee');
     if (docInput) docInput.value = FEE_SETTINGS.doctorFee;
+    const hvDocInput = document.getElementById('cfgHomeVisitDoctorFee');
+    if (hvDocInput) hvDocInput.value = FEE_SETTINGS.homeVisitDoctorFee !== undefined ? FEE_SETTINGS.homeVisitDoctorFee : 15000;
     const labSvcInput = document.getElementById('cfgLabServiceFee');
     if (labSvcInput) labSvcInput.value = FEE_SETTINGS.labServiceFee !== undefined ? FEE_SETTINGS.labServiceFee : 0;
     const labSvcClinicInput = document.getElementById('cfgLabServiceClinic');
@@ -3618,6 +3703,10 @@ const savedLogo = localStorage.getItem('floca_clinic_logo');
         </div>
         <div class="fee-cfg-row locked-row" title="Click to edit price above" onclick="focusBaseFeeInput('cfgDoctorFee')">
           <span>🔒 <b>[System]</b> Doctor Fees — <b>${formatKs(FEE_SETTINGS.doctorFee)} Ks</b> <i style="color:#64748b;">(Clinic: 0 | Doctor: ${formatKs(FEE_SETTINGS.doctorFee)})</i></span>
+          <span style="font-size:11px; color:#0284c7;">Edit Price ↑</span>
+        </div>
+        <div class="fee-cfg-row locked-row" title="Click to edit price above" onclick="focusBaseFeeInput('cfgHomeVisitDoctorFee')">
+          <span>🔒 <b>[System]</b> Home Visit Doctor Fees — <b>${formatKs(FEE_SETTINGS.homeVisitDoctorFee !== undefined ? FEE_SETTINGS.homeVisitDoctorFee : 15000)} Ks</b> <i style="color:#64748b;">(Clinic: 0 | Doctor: ${formatKs(FEE_SETTINGS.homeVisitDoctorFee !== undefined ? FEE_SETTINGS.homeVisitDoctorFee : 15000)})</i></span>
           <span style="font-size:11px; color:#0284c7;">Edit Price ↑</span>
         </div>
         <div class="fee-cfg-row locked-row" title="Click to edit price above" onclick="focusBaseFeeInput('cfgLabServiceFee')">
@@ -4049,6 +4138,7 @@ const savedLogo = localStorage.getItem('floca_clinic_logo');
           currentServiceCharge = FEE_SETTINGS.serviceCharge;
           currentHomeVisitCharge = FEE_SETTINGS.homeVisitCharge;
           currentDoctorFee = FEE_SETTINGS.doctorFee;
+          currentHomeVisitDoctorFee = FEE_SETTINGS.homeVisitDoctorFee !== undefined ? FEE_SETTINGS.homeVisitDoctorFee : 15000;
           currentLabServiceFee = FEE_SETTINGS.labServiceFee !== undefined ? FEE_SETTINGS.labServiceFee : 0;
           currentLabServiceClinic = FEE_SETTINGS.labServiceClinic !== undefined ? FEE_SETTINGS.labServiceClinic : 0;
           renderFeeCalculatorUI();
