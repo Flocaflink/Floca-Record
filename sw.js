@@ -1,11 +1,13 @@
-const CACHE_NAME = 'md-clinic-pwa-v3';
+const CACHE_NAME = 'md-clinic-pwa-v4';
 const CORE_ASSETS = [
   './',
   './index.html',
   './mobile.html',
+  './admin.html',
   './core.js',
   './manifest.json',
-  './manifest-mobile.json'
+  './manifest-mobile.json',
+  './manifest-admin.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -47,9 +49,12 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() =>
-          caches.match(req, { ignoreSearch: true }).then(
-            (r) => r || caches.match(url.includes('mobile.html') ? './mobile.html' : './index.html')
-          )
+          caches.match(req, { ignoreSearch: true }).then((r) => {
+            if (r) return r;
+            if (url.includes('mobile.html')) return caches.match('./mobile.html');
+            if (url.includes('admin.html')) return caches.match('./admin.html');
+            return caches.match('./index.html');
+          })
         )
     );
     return;
