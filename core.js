@@ -883,6 +883,10 @@
 
   // Receipt Extra Items Prompt Modal
   function openReceiptExtraModal() {
+    if (window.IS_RECEPTION_VIEW) {
+      printReceipt();
+      return;
+    }
     const pId = document.getElementById('pId').value.trim();
     const aId = document.getElementById('aId').value.trim();
     if (!pId || !aId) return alert("Please select or save a Patient Profile and Appointment Visit first.");
@@ -1367,34 +1371,36 @@
       });
 
       const docFeeBadge = document.getElementById('todayDocFeeTotalBadge');
-      const totalDocFees = filteredAppts.reduce((sum, a) => {
-        const fallbackDocFee = a.isHomeVisit
-          ? (Number(FEE_SETTINGS.homeVisitDoctorFee) || 15000)
-          : (Number(FEE_SETTINGS.doctorFee) || 0);
-        const docConsult = a.doctorFoc
-          ? 0
-          : (Number(a.doctorFee) > 0 ? Number(a.doctorFee) : fallbackDocFee);
+      if (docFeeBadge && !window.IS_RECEPTION_VIEW) {
+        const totalDocFees = filteredAppts.reduce((sum, a) => {
+          const fallbackDocFee = a.isHomeVisit
+            ? (Number(FEE_SETTINGS.homeVisitDoctorFee) || 15000)
+            : (Number(FEE_SETTINGS.doctorFee) || 0);
+          const docConsult = a.doctorFoc
+            ? 0
+            : (Number(a.doctorFee) > 0 ? Number(a.doctorFee) : fallbackDocFee);
 
-        const feeItems = Array.isArray(a.feeItems) ? a.feeItems : [];
-        const procDocShare = feeItems.reduce((s, f) => {
-          const qty = Number(f.qty) || 1;
-          return s + ((Number(f.price) || 0) - (Number(f.clinic) || 0)) * qty;
+          const feeItems = Array.isArray(a.feeItems) ? a.feeItems : [];
+          const procDocShare = feeItems.reduce((s, f) => {
+            const qty = Number(f.qty) || 1;
+            return s + ((Number(f.price) || 0) - (Number(f.clinic) || 0)) * qty;
+          }, 0);
+
+          const labItems = Array.isArray(a.labItems) ? a.labItems : [];
+          const labDocShare = labItems.reduce((s, l) => {
+            const qty = Number(l.qty) || 1;
+            return s + ((Number(l.price) || 0) - (Number(l.clinic) || 0)) * qty;
+          }, 0);
+
+          const labSvcFee = labItems.length > 0 ? (Number(a.labServiceFee) || 0) : 0;
+          const labSvcClinic = labItems.length > 0 ? Math.min(labSvcFee, Number(a.labServiceClinic) || 0) : 0;
+          const labSvcDocShare = Math.max(0, labSvcFee - labSvcClinic);
+
+          const visitDocTotal = docConsult + procDocShare + labDocShare + labSvcDocShare;
+          return sum + (isNaN(visitDocTotal) ? 0 : visitDocTotal);
         }, 0);
-
-        const labItems = Array.isArray(a.labItems) ? a.labItems : [];
-        const labDocShare = labItems.reduce((s, l) => {
-          const qty = Number(l.qty) || 1;
-          return s + ((Number(l.price) || 0) - (Number(l.clinic) || 0)) * qty;
-        }, 0);
-
-        const labSvcFee = labItems.length > 0 ? (Number(a.labServiceFee) || 0) : 0;
-        const labSvcClinic = labItems.length > 0 ? Math.min(labSvcFee, Number(a.labServiceClinic) || 0) : 0;
-        const labSvcDocShare = Math.max(0, labSvcFee - labSvcClinic);
-
-        const visitDocTotal = docConsult + procDocShare + labDocShare + labSvcDocShare;
-        return sum + (isNaN(visitDocTotal) ? 0 : visitDocTotal);
-      }, 0);
-      if (docFeeBadge) docFeeBadge.innerText = `👨‍⚕️ Doctor Fees: ${formatKs(totalDocFees)} Ks`;
+        docFeeBadge.innerText = `👨‍⚕️ Doctor Fees: ${formatKs(totalDocFees)} Ks`;
+      }
 
       if (filteredAppts.length === 0) {
         tbody.innerHTML = window.IS_MOBILE_VIEW
@@ -1416,17 +1422,23 @@
           if (a.pr) vitals.push(`PR ${a.pr}`);
           if (a.spo2) vitals.push(`SpO2 ${a.spo2}%`);
           const invText = (a.investigations && a.investigations.toUpperCase() !== 'NR') ? a.investigations : '';
-          const noteText = (a.doctorNote && a.doctorNote.toUpperCase() !== 'NR') ? a.doctorNote : '';
+          const noteText = (!window.IS_RECEPTION_VIEW && a.doctorNote && a.doctorNote.toUpperCase() !== 'NR') ? a.doctorNote : '';
+          const recTotalBadge = window.IS_RECEPTION_VIEW ? `<span class="m-pill m-pill-green">${formatKs(a.feeTotal || 0)} Ks</span>` : '';
+          const rxShort = (window.IS_RECEPTION_VIEW && a.treatments && a.treatments.trim()) ? `<div class="m-card-sub">💊 ${a.treatments}</div>` : '';
           return `
             <div class="m-card" onclick="selectApptFromSearch('${a.patientId}', '${a.appointmentId}')">
               <div class="m-card-top">
                 <span class="m-card-title">#${idx + 1} · ${pName}</span>
-                ${a.isHomeVisit ? '<span class="m-pill m-pill-blue">🏠 Home</span>' : ''}
+                <div style="display:flex; gap:4px; align-items:center;">
+                  ${a.isHomeVisit ? '<span class="m-pill m-pill-blue">🏠 Home</span>' : ''}
+                  ${recTotalBadge}
+                </div>
               </div>
               <div class="m-card-meta">${ageSex} · ${a.chiefComplaint || '-'}</div>
-              ${a.diagnosis ? `<div class="m-card-dx">${a.diagnosis}</div>` : ''}
-              ${vitals.length ? `<div class="m-chip-row">${vitals.map(v => `<span class="m-chip">${v}</span>`).join('')}</div>` : ''}
-              ${invText ? `<div class="m-card-sub">🧪 ${invText}</div>` : ''}
+              ${a.diagnosis && !window.IS_RECEPTION_VIEW ? `<div class="m-card-dx">${a.diagnosis}</div>` : ''}
+              ${rxShort}
+              ${!window.IS_RECEPTION_VIEW && vitals.length ? `<div class="m-chip-row">${vitals.map(v => `<span class="m-chip">${v}</span>`).join('')}</div>` : ''}
+              ${!window.IS_RECEPTION_VIEW && invText ? `<div class="m-card-sub">🧪 ${invText}</div>` : ''}
               ${noteText ? `<div class="m-card-sub">📝 ${noteText}</div>` : ''}
             </div>
           `;
@@ -1568,6 +1580,7 @@
   }
 
   function runSafetyChecks() {
+    if (window.IS_RECEPTION_VIEW) return;
     checkAllergyFlags();
     checkInteractionFlags();
   }
@@ -2846,7 +2859,7 @@ pushApptToSupabase(appt);
           <td>${p.pmh || ''}</td>
           <td><b style="color: #c00;">${p.drugAllergy || ''}</b></td>
           <td>${p.currentMeds || ''}</td>
-          <td>${p.doctorNote || ''}</td>
+          ${window.IS_RECEPTION_VIEW ? '' : `<td>${p.doctorNote || ''}</td>`}
         </tr>`;
       }).join('');
     };
@@ -2926,7 +2939,7 @@ pushApptToSupabase(appt);
           <td>${a.chiefComplaint || ''}</td>
           <td><b style="color:#008055;">${a.diagnosis || ''}</b></td>
           <td>${a.treatments || ''}</td>
-          <td>${a.doctorNote || ''}</td>
+          ${window.IS_RECEPTION_VIEW ? '' : `<td>${a.doctorNote || ''}</td>`}
         </tr>`;
       }).join('');
     };
@@ -2955,8 +2968,9 @@ pushApptToSupabase(appt);
         document.getElementById('pCurrentMeds').value = p.currentMeds || '';
         document.getElementById('pDocNote').value = p.doctorNote || '';
         
-        runSafetyChecks();
+        if (typeof runSafetyChecks === 'function' && !window.IS_RECEPTION_VIEW) runSafetyChecks();
         updatePatientStatus(p.synced ? 'synced' : 'local', p.synced ? '☁️ Synced' : '🟢 Saved');
+        if (typeof updateReceptionPatientUI === 'function') updateReceptionPatientUI();
       }
     };
 
@@ -2989,8 +3003,9 @@ pushApptToSupabase(appt);
         document.getElementById('pCurrentMeds').value = p.currentMeds || '';
         document.getElementById('pDocNote').value = p.doctorNote || '';
         
-        runSafetyChecks();
+        if (typeof runSafetyChecks === 'function' && !window.IS_RECEPTION_VIEW) runSafetyChecks();
         updatePatientStatus(p.synced ? 'synced' : 'local', p.synced ? '☁️ Synced' : '🟢 Saved');
+        if (typeof updateReceptionPatientUI === 'function') updateReceptionPatientUI();
       }
     };
 
@@ -3083,7 +3098,7 @@ pushApptToSupabase(appt);
           <td>${a.investigations || ''}</td>
           <td>${a.diagnosis || ''}</td>
           <td>${a.treatments || ''}</td>
-          <td>${a.doctorNote || ''}</td>
+          ${window.IS_RECEPTION_VIEW ? '' : `<td>${a.doctorNote || ''}</td>`}
         </tr>`;
       });
 
@@ -3127,9 +3142,10 @@ pushApptToSupabase(appt);
         renderFeeCalculatorUI();
         renderSelectedLabSummary();
 
-        runSafetyChecks();
-        checkVitalFlags();
+        if (typeof runSafetyChecks === 'function' && !window.IS_RECEPTION_VIEW) runSafetyChecks();
+        if (typeof checkVitalFlags === 'function' && !window.IS_RECEPTION_VIEW) checkVitalFlags();
         updateApptStatus(a.synced ? 'synced' : 'local', a.synced ? '☁️ Synced' : '🟢 Saved');
+        if (typeof updateReceptionVisitUI === 'function') updateReceptionVisitUI(a);
 
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
