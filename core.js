@@ -1371,7 +1371,7 @@
       });
 
       const docFeeBadge = document.getElementById('todayDocFeeTotalBadge');
-      if (docFeeBadge && !window.IS_RECEPTION_VIEW) {
+      if (docFeeBadge) {
         const totalDocFees = filteredAppts.reduce((sum, a) => {
           const fallbackDocFee = a.isHomeVisit
             ? (Number(FEE_SETTINGS.homeVisitDoctorFee) || 15000)
