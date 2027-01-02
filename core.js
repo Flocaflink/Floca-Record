@@ -1368,12 +1368,31 @@
 
       const docFeeBadge = document.getElementById('todayDocFeeTotalBadge');
       const totalDocFees = filteredAppts.reduce((sum, a) => {
-        if (a.doctorFoc) return sum;
         const fallbackDocFee = a.isHomeVisit
           ? (Number(FEE_SETTINGS.homeVisitDoctorFee) || 15000)
           : (Number(FEE_SETTINGS.doctorFee) || 0);
-        const df = Number(a.doctorFee) > 0 ? Number(a.doctorFee) : fallbackDocFee;
-        return sum + (isNaN(df) ? 0 : df);
+        const docConsult = a.doctorFoc
+          ? 0
+          : (Number(a.doctorFee) > 0 ? Number(a.doctorFee) : fallbackDocFee);
+
+        const feeItems = Array.isArray(a.feeItems) ? a.feeItems : [];
+        const procDocShare = feeItems.reduce((s, f) => {
+          const qty = Number(f.qty) || 1;
+          return s + ((Number(f.price) || 0) - (Number(f.clinic) || 0)) * qty;
+        }, 0);
+
+        const labItems = Array.isArray(a.labItems) ? a.labItems : [];
+        const labDocShare = labItems.reduce((s, l) => {
+          const qty = Number(l.qty) || 1;
+          return s + ((Number(l.price) || 0) - (Number(l.clinic) || 0)) * qty;
+        }, 0);
+
+        const labSvcFee = labItems.length > 0 ? (Number(a.labServiceFee) || 0) : 0;
+        const labSvcClinic = labItems.length > 0 ? Math.min(labSvcFee, Number(a.labServiceClinic) || 0) : 0;
+        const labSvcDocShare = Math.max(0, labSvcFee - labSvcClinic);
+
+        const visitDocTotal = docConsult + procDocShare + labDocShare + labSvcDocShare;
+        return sum + (isNaN(visitDocTotal) ? 0 : visitDocTotal);
       }, 0);
       if (docFeeBadge) docFeeBadge.innerText = `👨‍⚕️ Doctor Fees: ${formatKs(totalDocFees)} Ks`;
 
